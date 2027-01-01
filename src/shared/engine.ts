@@ -10,9 +10,9 @@ export interface Prize { k: string; n: number; p: string; v?: number; s?: number
 /** level: 0 to 4 houses, 5 is a hotel. */
 export interface Deed { by: string; level: number; mort: boolean }
 export type Phase = 'roll' | 'offer' | 'auction' | 'debt' | 'fly' | 'spin' | 'mine' | 'end';
-/** What the host can switch on and off. double: an empty street of a full set costs twice the rent. vacation: taxes and fines wait on the holiday square for whoever lands there. auction: a street nobody bought is auctioned. even: houses go up evenly in a set. jail: an owner who is in jail collects no rent. */
-export interface Rules { double: boolean; vacation: boolean; auction: boolean; even: boolean; jail: boolean }
-export const RULES: Rules = { double: true, vacation: false, auction: true, even: true, jail: false };
+/** What the host can switch on and off. double: an empty street of a full set costs twice the rent. vacation: taxes and fines wait on the holiday square for whoever lands there. auction: a street nobody bought is auctioned. even: houses go up evenly in a set. jail: an owner who is in jail collects no rent. fast: animations take half as long. */
+export interface Rules { double: boolean; vacation: boolean; auction: boolean; even: boolean; jail: boolean; fast: boolean }
+export const RULES: Rules = { double: true, vacation: false, auction: true, even: true, jail: false, fast: false };
 export const asRules = (x: unknown, old: Rules = RULES): Rules => { const r = { ...old }; for (const k of Object.keys(RULES) as (keyof Rules)[]) { const v = (x as Partial<Rules> | null | undefined)?.[k]; if (typeof v === 'boolean') r[k] = v; } return r; };
 export interface State {
   code: string; game: string; host: string; world: World; rules: Rules; open: boolean;
@@ -47,7 +47,7 @@ export type Action =
 export type Rng = () => number;
 export class RuleError extends Error {}
 const fail = (m: string): never => { throw new RuleError(m); };
-export const FIGURES = 16;
+export const FIGURES = 17;
 export const START_CASH = 1500, SALARY = 200, BAIL = 50, HOTEL = 5, TRADE_MS = 45000, JACKPOT = 300, MAX_DIGS = 5;
 const BOTS = ['Sarbon', 'Vega', 'Zarina', 'Orion', 'Barlos', 'Lyra', 'Navroʻz', 'Altair', 'Humo', 'Rigel', 'Lola', 'Mira', 'Temur', 'Nova'];
 
@@ -317,7 +317,7 @@ export function act(s: State, id: string, a: Action, now: number, r: Rng): void 
   const { rolled, moveN } = s, spun = s.spun?.n;
   perform(s, id, a, now, r);
   const deciding = voters(s); if (s.status === 'play' && deciding.length && deciding.every((p) => s.stop.includes(p.id))) return finish(s);
-  if (s.status === 'play' && !s.auction) { const ms = showMs(s.moves.filter((m) => m.id > moveN), s.rolled !== rolled, !!s.spun && s.spun.n !== spun); s.deadline += ms; s.clock += ms; }
+  if (s.status === 'play' && !s.auction) { const ms = showMs(s.moves.filter((m) => m.id > moveN), s.rolled !== rolled, !!s.spun && s.spun.n !== spun, s.rules.fast); s.deadline += ms; s.clock += ms; }
 }
 function perform(s: State, id: string, a: Action, now: number, r: Rng): void {
   const me = find(s, id);

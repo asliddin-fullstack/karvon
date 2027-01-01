@@ -1,12 +1,14 @@
 # Karvon
 
+![Bronze figures on coloured bases while a light passes over them](docs/screenshots/invite.webp)
+
 A multiplayer property board game that runs inside Telegram. Buy streets, build houses, trade with friends and be the last one standing.
 
 **Play:** [@sky_corp_bot](https://t.me/sky_corp_bot)
 
 | Home | Choose a board | Choose a figure |
 |---|---|---|
-| ![Home screen](docs/screenshots/home.webp) | ![Five boards to choose from](docs/screenshots/boards.webp) | ![Sixteen bronze figures](docs/screenshots/figures.webp) |
+| ![Home screen](docs/screenshots/home.webp) | ![Five boards to choose from](docs/screenshots/boards.webp) | ![Seventeen bronze figures](docs/screenshots/figures.webp) |
 
 | Classic | Landing on a street | Mr. Worldwide |
 |---|---|---|
@@ -23,16 +25,16 @@ A multiplayer property board game that runs inside Telegram. Buy streets, build 
 ## Features
 
 - **Classic rules:** colour sets, houses and hotels, mortgages, auctions, jail, Chance and Treasure cards, and bankruptcy
-- **Play with anyone:** invite friends with a picture card and a button, join an open room, or add computer players
+- **Play with anyone:** invite friends with a moving card and a button, join an open room, or add computer players
 - **Live text chat and voice**, with a small speaker icon next to whoever is talking
 - **Trading** of streets and money, with both sides next to each other
 - **No round limit:** play until one player is left, or end early when everybody agrees
-- **House rules:** the host can switch double rent, vacation cash, auctions, even building and "no rent for an owner in jail" on or off
+- **House rules:** the host can switch double rent, vacation cash, auctions, even building and "no rent for an owner in jail" and fast animations on or off
 - **One minute per move**, and the host can pause the game
 - **A leaderboard** and turn notifications from the bot
 - **Three languages:** English, Russian and Uzbek
 - **Sounds and step-by-step moves**, so everybody can follow the game
-- **16 bronze figures** to choose from
+- **17 bronze figures** to choose from, each with a colour that is easy to tell apart
 
 ## Boards
 

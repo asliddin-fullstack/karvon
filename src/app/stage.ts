@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CARD, DICE, moveMs, PRIZE, SPIN, stepMs, type Move } from '../shared/pace';
+import { CARD, DICE, moveMs, PRIZE, SPIN, speed, stepMs, type Move } from '../shared/pace';
 import { board } from '../shared/boards';
 import { pic } from './art';
 import { play, steps, ticks, type Sound } from './sound';
@@ -25,19 +25,19 @@ export function useStage(v: View, me: string): { v: View; scene: Scene | null; t
   useEffect(() => {
     latest.current = v; if (busy.current) return; busy.current = true;
     // ends early when the person leaves the app, so that nothing old is played when they come back
-    const wait = (ms: number) => new Promise<void>((done) => { const end = () => { clearTimeout(i); document.removeEventListener('visibilitychange', end); done(); }, i = setTimeout(end, ms); if (document.hidden) end(); else document.addEventListener('visibilitychange', end); });
+    const wait = (time: number) => new Promise<void>((done) => { const end = () => { clearTimeout(i); document.removeEventListener('visibilitychange', end); done(); }, i = setTimeout(end, time * speed(latest.current.rules.fast)); if (document.hidden) end(); else document.addEventListener('visibilitychange', end); });
     void (async () => {
       while (alive.current && now.current !== latest.current) {
         const a = now.current, b = latest.current, moves = b.moves.filter((m) => m.id > a.moveN), rolled = b.rolled !== a.rolled, spun = b.spun && b.spun.n !== a.spun?.n ? b.spun : null;
         if ((moves.length || rolled || spun) && a.status === 'play' && a.game === b.game && b.rolled - a.rolled < 2 && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
           const base: Scene = { k: 'dice', p: moves[0]?.p ?? a.players[a.turn].id, dice: rolled ? b.dice : a.dice, rolled: b.rolled, sum: rolled, spun: a.spun, card: null, move: null, at: {} };
           const goal = moves.at(-1), to = goal && board(b.world).squares[goal.to], art = to?.place && pic('places/' + to.place); if (art) new Image().src = art; // the picture is ready when the figure arrives
-          const t0 = tossed.current; if (rolled) { tossed.current = 0; setScene(base); if (!t0) play('dice'); await wait(t0 ? Math.max(350, DICE - (performance.now() - t0)) : DICE); }
-          if (spun) { setScene({ ...base, k: 'spin', spun }); ticks(); await wait(SPIN); if (!alive.current) return; setScene({ ...base, k: 'prize', spun }); play(PRIZE_SOUND[spun.k] ?? 'coin'); await wait(PRIZE); base.spun = spun; }
+          const t0 = tossed.current; if (rolled) { tossed.current = 0; setScene(base); if (!t0) play('dice'); await wait(t0 ? Math.max(350, DICE - (performance.now() - t0) / speed(b.rules.fast)) : DICE); }
+          if (spun) { setScene({ ...base, k: 'spin', spun }); ticks(speed(b.rules.fast)); await wait(SPIN); if (!alive.current) return; setScene({ ...base, k: 'prize', spun }); play(PRIZE_SOUND[spun.k] ?? 'coin'); await wait(PRIZE); base.spun = spun; }
           for (const m of moves) {
             if (!alive.current) return;
             if (m.card) { setScene({ ...base, k: 'card', card: m.card, sum: false }); play('card'); await wait(CARD); }
-            if (m.how === 'jump') play('fly'); else steps(m.n, stepMs(m.n));
+            if (m.how === 'jump') play('fly'); else steps(m.n, stepMs(m.n) * speed(b.rules.fast));
             base.at = { ...base.at, [m.p]: m.to }; setScene({ ...base, k: 'move', move: m, sum: rolled && m === moves[0] }); await wait(moveMs(m));
           }
         }

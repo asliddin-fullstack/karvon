@@ -4,8 +4,8 @@ import type { World } from '../shared/boards';
 const files = import.meta.glob('./pics/**/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export const pic = (name: string): string | undefined => files[`./pics/${name}.webp`];
 /** Each player is a small bronze statue on a base in their own colour. The number is Player.color. */
-const FIGURE = ['lion', 'athlete', 'horse', 'eagle', 'stag', 'camel', 'knight', 'dancer', 'wolf', 'griffin', 'elephant', 'bull', 'owl', 'cat', 'bear', 'ram'];
-export const COLORS = ['#e5484d', '#3b82f6', '#f5a524', '#30a46c', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#84cc16', '#6366f1', '#b45309', '#0ea5e9', '#dc97ff', '#f5f0e6', '#3f3a36', '#8ecae6'];
+const FIGURE = ['lion', 'athlete', 'horse', 'eagle', 'stag', 'camel', 'knight', 'dancer', 'wolf', 'griffin', 'elephant', 'bull', 'owl', 'cat', 'bear', 'ram', 'champion'];
+export const COLORS = ['#dc0030', '#0a6bff', '#ffd21a', '#0a8f2e', '#8a15e0', '#ff2fd0', '#00d5f5', '#ff8400', '#7df01a', '#0a0f86', '#7a4200', '#141414', '#ffffff', '#cf9dff', '#006a78', '#a3a184', '#6b0a45']; // as far apart as 17 colours can be
 export const GROUP = ['#7a4f35', '#5c93a6', '#b85a77', '#d07a2c', '#b5352a', '#d3a324', '#3f7a4e', '#24508c', '#6d4a8c', '#2e2a28'];
 /** Paper, ink, and the engraving in the middle of each board. */
 export const LOOK: Record<World, { pa: string; ink: string; pic: string; note: string; at: string }> = {
@@ -33,14 +33,14 @@ export const paper = (pa: string, ink: string) => ({ '--pa': pa, '--ink': ink, '
 
 /** Two dice. While they roll, the faces change quickly and then slow down. */
 /** sure: false while the result is still on its way; the dice keep tumbling until then. */
-export function Dice({ dice, roll, sure = true }: { dice: [number, number]; roll: boolean; sure?: boolean }) {
+export function Dice({ dice, roll, sure = true, f = 1 }: { f?: number; dice: [number, number]; roll: boolean; sure?: boolean }) {
   const [face, set] = useState(dice), began = useRef(0);
   useEffect(() => {
     if (!roll) { began.current = 0; return set(dice); }
     const gone = performance.now() - (began.current ||= performance.now());
     const any = (not: number) => 1 + ((not + Math.floor(Math.random() * 5)) % 6), turn = () => set((f) => [any(f[0]), any(f[1])]);
     if (!sure) { turn(); const i = setInterval(turn, 85); return () => clearInterval(i); }
-    const l = [0, 60, 125, 195, 275, 365, 470, 590].filter((t) => t >= gone).map((t) => setTimeout(turn, t - gone)); l.push(setTimeout(() => set(dice), Math.max(120, 710 - gone)));
+    const l = [0, 60, 125, 195, 275, 365, 470, 590].map((t) => t * f).filter((t) => t >= gone).map((t) => setTimeout(turn, t - gone)); l.push(setTimeout(() => set(dice), Math.max(120, 710 * f - gone)));
     return () => l.forEach(clearTimeout);
   }, [roll, sure, dice[0], dice[1]]);
   return <div className={'dc' + (roll ? ' roll' : '')}><Die n={face[0]} /><Die n={face[1]} /></div>;

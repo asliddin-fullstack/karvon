@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { board, cell, type Kind, type Square } from '../shared/boards';
-import { JUMP, stepMs, type Move } from '../shared/pace';
+import { JUMP, speed, stepMs, type Move } from '../shared/pace';
 import { hasWonder, type State } from '../shared/engine';
 import { COLORS, Figure, GROUP, LOOK, paper } from './art';
 import type { Scene } from './stage';
@@ -39,7 +39,7 @@ const shift = (side: string, me: boolean, dx: number, dy: number) => (side === '
 const looksRight = (side: string) => side === 't' || side === 'l';
 
 /** One figure. It is always placed where it belongs; moving is an animation that starts from where it was, drawn by the graphics chip. */
-function Pawn({ p, i, b, me, place, move, talk }: { p: Player; i: number; b: Board; me: boolean; place: [number, number, number]; move: Move | null; talk: boolean }) {
+function Pawn({ p, i, b, me, place, move, talk, f }: { f: number; p: Player; i: number; b: Board; me: boolean; place: [number, number, number]; move: Move | null; talk: boolean }) {
   const el = useRef<HTMLSpanElement>(null), last = useRef<[number, number] | null>(null), done = useRef(0), [x, y, side] = cell(b, i), [dx, dy, z] = place, [px, py] = shift(side, me, dx, dy);
   useLayoutEffect(() => {
     const e = el.current!, was = last.current, now: [number, number] = [e.offsetLeft, e.offsetTop]; last.current = now;
@@ -48,7 +48,7 @@ function Pawn({ p, i, b, me, place, move, talk }: { p: Player; i: number; b: Boa
     done.current = move.id;
     const ring = e.parentElement!, css = getComputedStyle(ring), [ex, ey] = ['--ex', '--ey'].map((k) => parseFloat(css.getPropertyValue(k))), n = b.squares.length, fig = e.firstElementChild!;
     const at = (k: number) => { const [cx, cy, s] = cell(b, k), [ox, oy] = shift(s, true, 0, 0); return [mid(cx, b.w, ex, ring.clientWidth) + ox, mid(cy, b.h, ey, ring.clientHeight) + oy]; };
-    const jump = move.how === 'jump', d = move.how === 'back' ? -1 : 1, path = [was, ...(jump ? [] : Array.from({ length: move.n - 1 }, (_, k) => at((move.from + d * (k + 1) + n * 2) % n))), now], ms = jump ? JUMP : stepMs(move.n);
+    const jump = move.how === 'jump', d = move.how === 'back' ? -1 : 1, path = [was, ...(jump ? [] : Array.from({ length: move.n - 1 }, (_, k) => at((move.from + d * (k + 1) + n * 2) % n))), now], ms = (jump ? JUMP : stepMs(move.n)) * f;
     e.animate(path.map(([a, c]) => ({ transform: `translate(${a - now[0]}px, ${c - now[1]}px)`, easing: jump ? 'cubic-bezier(.5, 0, .3, 1)' : 'cubic-bezier(.4, .1, .5, 1)' })), { duration: ms * (path.length - 1) });
     fig.querySelector('img')!.animate([b.squares[move.from].i, ...(jump ? [] : Array.from({ length: move.n - 1 }, (_, k) => (move.from + d * (k + 1) + n * 2) % n)), i].map((k) => ({ scale: looksRight(cell(b, k)[2]) ? '-1 1' : '1 1', easing: 'step-end' })), { duration: ms * (path.length - 1) });
     fig.animate([{ transform: 'none', easing: 'cubic-bezier(.2, .6, .4, 1)' }, { transform: jump ? 'translateY(-70px) scale(1.35)' : 'translateY(-10px)', easing: 'cubic-bezier(.6, 0, .8, .4)' }, { transform: 'none' }], { duration: ms, iterations: path.length - 1 });
@@ -77,6 +77,6 @@ export function BoardView({ v, scene, lang, pick, speaking, name, children }: P)
   return <div className="bo paper" style={paper(look.pa, look.ink)}><div className="ring" style={{ gridTemplateColumns: `var(--ex) repeat(${b.w - 2}, minmax(0, 1fr)) var(--ex)`, gridTemplateRows: `var(--ey) repeat(${b.h - 2}, minmax(0, 1fr)) var(--ey)` }}>
     <Squares v={v} here={cur.out || scene ? -1 : cur.pos} goal={scene?.k === 'move' ? move!.to : -1} lang={lang} pick={pick} name={name} fonts={fonts} />
     <div className="mid">{children}</div>
-    {v.players.filter((p) => !p.out).map((p) => <Pawn key={p.id} p={p} i={at(p)} b={b} me={p === cur} place={place(p)} move={move?.p === p.id ? move : null} talk={speaking(p.id)} />)}
+    {v.players.filter((p) => !p.out).map((p) => <Pawn key={p.id} f={speed(v.rules.fast)} p={p} i={at(p)} b={b} me={p === cur} place={place(p)} move={move?.p === p.id ? move : null} talk={speaking(p.id)} />)}
   </div></div>;
 }

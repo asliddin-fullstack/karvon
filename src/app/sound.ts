@@ -57,4 +57,4 @@ export function play(k: Sound) { if (ready()) S[k](); }
 /** A tap for every square, exactly in step with the figure. */
 export function steps(n: number, ms: number) { if (ready()) for (let i = 1; i <= n; i++) knock((i * ms) / 1000 - 0.03, 175 + (i % 2) * 22 + (i === n ? 30 : 0), i === n ? 0.6 : 0.38); }
 /** The lucky wheel: fast clicks that slow down. */
-export function ticks() { if (ready()) for (let i = 0; i < 46; i++) puff(2400, 3.5 * (1 - (1 - i / 46) ** 0.38), 0.02, 0.32); }
+export function ticks(f = 1) { if (ready()) for (let i = 0; i < 46; i++) puff(2400, 3.5 * f * (1 - (1 - i / 46) ** 0.38), 0.02, 0.32); }
