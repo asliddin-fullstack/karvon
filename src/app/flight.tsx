@@ -12,7 +12,7 @@ interface Props {
   /** How many cards each of the others holds. */ fans: Record<string, number>;
   /** Cards that were beaten or played with force get a flash. */ spark?: (id: string) => number;
 }
-const calm = matchMedia('(prefers-reduced-motion: reduce)'), GLIDE = 'cubic-bezier(.22, .74, .22, 1)';
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), GLIDE = 'cubic-bezier(.4, .12, .2, 1)';
 const turn = (e: Element | null) => { const r = e ? parseFloat(getComputedStyle(e).rotate) : 0; return Number.isFinite(r) ? r : 0; };
 const pose = (e: HTMLElement): Pose => { const b = e.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(e).transform); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: e.offsetWidth * Math.hypot(m.a, m.b), r: turn(e) + turn(e.closest('.hand button')) + (Math.atan2(m.b, m.a) * 180) / Math.PI }; };
 /** What has to be added to the card in its new place, so that it seems to lie in the old one. */
@@ -35,7 +35,7 @@ export class Flight extends Component<Props> {
     for (const { e, id, n, felt } of news) {
       const was = old.poses.get(id), o = was?.p ?? this.find(this.props.from(id, felt)); if (!o) continue; if (was && Math.abs(o.x - n.x) + Math.abs(o.y - n.y) < 1.5 && Math.abs(o.r - n.r) < 0.6) continue;
       const play = felt && !was?.felt, far = Math.hypot(o.x - n.x, o.y - n.y), ms = play ? 300 + Math.min(120, far * 0.25) : 300 + Math.min(140, far * 0.3), delay = was ? 0 : felt ? 0 : wait + dealt++ * 45;
-      const a = e.animate(play ? [{ transform: shift(o, n), easing: 'cubic-bezier(.3, .5, .3, 1)' }, { transform: 'scale(1.13)', offset: 0.74, easing: 'cubic-bezier(.5, 0, .9, .6)' }, { transform: 'none' }] : [{ transform: shift(o, n) }, { transform: 'none' }], { duration: ms, delay, easing: play ? 'linear' : GLIDE, fill: 'backwards' });
+      const a = e.animate(play ? [{ transform: shift(o, n), easing: 'cubic-bezier(.45, .05, .3, 1)' }, { transform: 'scale(1.13)', offset: 0.74, easing: 'cubic-bezier(.5, 0, .9, .6)' }, { transform: 'none' }] : [{ transform: shift(o, n) }, { transform: 'none' }], { duration: ms, delay, easing: play ? 'linear' : GLIDE, fill: 'backwards' });
       this.on.set(e, a); a.onfinish = () => this.on.delete(e); if (play) { const s = this.props.spark?.(id) ?? 0; setTimeout(() => { if (!was) fx('slap'); if (s) this.flash(n, s); }, ms - 30); }
     }
     // cards that leave: they are pushed together and go to the one who took them, or off the table
