@@ -47,7 +47,7 @@ export type Action =
 export type Rng = () => number;
 export class RuleError extends Error {}
 const fail = (m: string): never => { throw new RuleError(m); };
-export const FIGURES = 17;
+export const FIGURES = 16;
 export const START_CASH = 1500, SALARY = 200, BAIL = 50, HOTEL = 5, TRADE_MS = 45000, JACKPOT = 300, MAX_DIGS = 5;
 const BOTS = ['Sarbon', 'Vega', 'Zarina', 'Orion', 'Barlos', 'Lyra', 'Navroʻz', 'Altair', 'Humo', 'Rigel', 'Lola', 'Mira', 'Temur', 'Nova'];
 

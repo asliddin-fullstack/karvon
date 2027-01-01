@@ -45,7 +45,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     case 'POST /api/invite': {
       if (!CODE.test(body.code)) return json({ e: 'gone' }, 404);
       const kind = isKind(body.world) ? body.world : null, world = kind ?? (WORLDS.includes(body.world) ? body.world : 'classic'), lang = asLang(body.lang), link = await roomLink(env.TELEGRAM_BOT_TOKEN, env.BOT_NAME ?? botName, body.code);
-      const id = await inviteCard(env.TELEGRAM_BOT_TOKEN, u, lang, kind ? gameName(kind, lang) : `Karvon, ${worldName(world, lang)}`, world, url.origin, link).catch((e) => { console.warn('invite', String(e)); return null; });
+      const id = await inviteCard(env.TELEGRAM_BOT_TOKEN, u, lang, kind ? gameName(kind, lang) : `${{ en: 'Monopoly', ru: 'Монополия', uz: 'Monopoliya' }[lang]}, ${worldName(world, lang)}`, world, url.origin, link).catch((e) => { console.warn('invite', String(e)); return null; });
       return json({ link, id });
     }
     case 'GET /api/ice': { // servers that help phones find each other for voice; the relay is optional

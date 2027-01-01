@@ -9,9 +9,9 @@ export async function telegram<T>(token: string, method: string, body: object = 
 }
 export const asLang = (x: unknown): Lang => (x === 'ru' || x === 'uz' ? x : 'en');
 export const BOT_TEXT = {
-  en: { hi: 'Welcome to Karvon! Five games for friends: Karvon, the property board game, and Mafia, Bunker, Durak and Burkozyol.', open: 'Open the game', invited: 'You are invited to a Karvon game. Tap to take your seat.', join: 'Join the game', card: '{p} is holding a seat for you.\nGame: {b}', turn: 'It is your turn in Karvon!', play: 'Play' },
-  ru: { hi: 'Добро пожаловать в Karvon! Пять игр для друзей: настольная игра Karvon, Мафия, Бункер, Дурак и Буркозёл.', open: 'Открыть игру', invited: 'Вас пригласили в игру Karvon. Нажмите, чтобы занять место.', join: 'Войти в игру', card: '{p} держит для вас место.\nИгра: {b}', turn: 'Ваш ход в Karvon!', play: 'Играть' },
-  uz: { hi: 'Karvon oʻyiniga xush kelibsiz! Doʻstlar uchun beshta oʻyin: Karvon stol oʻyini, Mafiya, Bunker, Durak va Burkozyol.', open: 'Oʻyinni ochish', invited: 'Sizni Karvon oʻyiniga taklif qilishdi. Joy olish uchun bosing.', join: 'Oʻyinga kirish', card: '{p} sizga joy band qildi.\nOʻyin: {b}', turn: 'Karvonda sizning navbatingiz!', play: 'Oʻynash' },
+  en: { hi: 'Welcome to Karvon! Five games for friends: Monopoly, Mafia, Bunker, Durak and Burkozyol.', open: 'Open the game', invited: 'You are invited to a Karvon game. Tap to take your seat.', join: 'Join the game', card: '{p} is holding a seat for you.\nGame: {b}', turn: 'It is your turn in Karvon!', play: 'Play' },
+  ru: { hi: 'Добро пожаловать в Karvon! Пять игр для друзей: Монополия, Мафия, Бункер, Дурак и Буркозёл.', open: 'Открыть игру', invited: 'Вас пригласили в игру Karvon. Нажмите, чтобы занять место.', join: 'Войти в игру', card: '{p} держит для вас место.\nИгра: {b}', turn: 'Ваш ход в Karvon!', play: 'Играть' },
+  uz: { hi: 'Karvon oʻyiniga xush kelibsiz! Doʻstlar uchun beshta oʻyin: Monopoliya, Mafiya, Bunker, Durak va Burkozyol.', open: 'Oʻyinni ochish', invited: 'Sizni Karvon oʻyiniga taklif qilishdi. Joy olish uchun bosing.', join: 'Oʻyinga kirish', card: '{p} sizga joy band qildi.\nOʻyin: {b}', turn: 'Karvonda sizning navbatingiz!', play: 'Oʻynash' },
 } as const;
 export const CODE = /^[A-HJ-NP-Z2-9]{6}$/;
 
@@ -19,7 +19,7 @@ export function sendButton(token: string, chat: number, text: string, label: str
   return telegram(token, 'sendMessage', { chat_id: chat, text, reply_markup: { inline_keyboard: [[{ text: label, web_app: { url } }]] } });
 }
 /** The moving cards, one for each board. Telegram remembers files by their address, so a new picture needs a new number. */
-const card = (origin: string, world: string) => { const name = `${origin}/invite/${world}-${isKind(world) ? 1 : 5}`; return { film: name + '.mp4', photo: name + '.jpg' }; };
+const card = (origin: string, world: string) => { const name = `${origin}/invite/${world}-${isKind(world) ? 1 : 6}`; return { film: name + '.mp4', photo: name + '.jpg' }; };
 /** A moving card with a button. If Telegram can't fetch the film it gets the picture, and if that fails too, a plain message. */
 async function sendCard(token: string, chat: number, c: ReturnType<typeof card>, text: string, label: string, url: string) {
   const rest = { chat_id: chat, caption: text, reply_markup: { inline_keyboard: [[{ text: label, web_app: { url } }]] } };

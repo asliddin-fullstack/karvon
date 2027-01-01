@@ -36,7 +36,7 @@ describe('classic rules', () => {
   it('lets players choose a free figure, or take one from a bot', () => {
     const s = lobby(2); join(s, 2, 'Bob'); const bob = s.players.at(-1)!; act(s, bob.id, { t: 'figure', c: 9 }, 0, rng(1)); expect(bob.color).toBe(9);
     act(s, bob.id, { t: 'figure', c: 1 }, 0, rng(1)); expect(bob.color).toBe(1); expect(s.players[1].color).toBe(9);
-    expect(() => act(s, bob.id, { t: 'figure', c: 0 }, 0, rng(1))).toThrow('figure'); expect(() => act(s, bob.id, { t: 'figure', c: 17 }, 0, rng(1))).toThrow('phase');
+    expect(() => act(s, bob.id, { t: 'figure', c: 0 }, 0, rng(1))).toThrow('figure'); expect(() => act(s, bob.id, { t: 'figure', c: 16 }, 0, rng(1))).toThrow('phase');
   });
   it('pays 200 for passing START', () => { const s = duel(); P(s, 'p1').pos = 38; roll(s, 1, 2); expect(P(s, 'p1').pos).toBe(1); expect(P(s, 'p1').cash).toBe(1700); expect(s.phase).toBe('offer'); });
   it('sells a street, then charges visitors', () => {

@@ -2,7 +2,7 @@
 
 ![Bronze figures on coloured bases while a light passes over them](docs/screenshots/invite.webp)
 
-Five multiplayer games for friends, inside Telegram: **Karvon**, a property board game, and the classics **Mafia**, **Bunker**, **Durak** and **Burkozyol**.
+Five multiplayer games for friends, inside Telegram: **Monopoly** on five boards of our own, **Mafia**, **Bunker**, **Durak** and **Burkozyol**.
 
 **Play:** [@sky_corp_bot](https://t.me/sky_corp_bot)
 
@@ -14,11 +14,11 @@ Five multiplayer games for friends, inside Telegram: **Karvon**, a property boar
 |---|---|---|
 | ![Survivors in front of the shelter door](docs/screenshots/bunker.webp) | ![Beating cards on a green table](docs/screenshots/durak.webp) | ![A combination takes the lead](docs/screenshots/burkozyol.webp) |
 
-## The board game
+## Monopoly
 
 | Home | Choose a board | Choose a figure |
 |---|---|---|
-| ![Home screen](docs/screenshots/home.webp) | ![Five boards to choose from](docs/screenshots/boards.webp) | ![Seventeen bronze figures](docs/screenshots/figures.webp) |
+| ![Home screen](docs/screenshots/home.webp) | ![Five boards to choose from](docs/screenshots/boards.webp) | ![Sixteen bronze figures](docs/screenshots/figures.webp) |
 
 | Classic | Landing on a street | Mr. Worldwide |
 |---|---|---|
@@ -55,7 +55,7 @@ Each game has its own painted characters, computer players, chat and voice. At n
 - **A leaderboard** and turn notifications from the bot
 - **Three languages:** English, Russian and Uzbek
 - **Sounds and step-by-step moves**, so everybody can follow the game
-- **17 bronze figures** to choose from, each with a colour that is easy to tell apart
+- **16 bronze figures** to choose from, each with a colour that is easy to tell apart
 
 ## Boards
 
