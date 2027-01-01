@@ -18,7 +18,8 @@ export const Print = ({ n, at, cls = '' }: { n: string; at?: string; cls?: strin
 
 // ---- fine line work, like the patterns on paper money, made once and then used as pictures ----
 const made = new Map<string, string>();
-const keep = (key: string, f: () => string) => { let u = made.get(key); if (!u) made.set(key, u = 'data:image/svg+xml,' + encodeURIComponent(f())); return u; };
+/** A short address instead of the whole drawing: written into the styles as text, a drawing of 100 KB is read again each time a panel opens. */
+const keep = (key: string, f: () => string) => { let u = made.get(key); if (!u) made.set(key, u = URL.createObjectURL(new Blob([f()], { type: 'image/svg+xml' }))); return u; };
 const svg = (w: number, h: number, d: string, c: string, s: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="${c}" stroke-width="${s}"/></svg>`;
 const rosette = (c: string, n: number, a: number, f: number, k: number) => keep(['r', c, n, a, f, k].join(), () => {
   let d = ''; const s = 180;
@@ -27,9 +28,12 @@ const rosette = (c: string, n: number, a: number, f: number, k: number) => keep(
 });
 export const Rosette = ({ c, n = 9, a = 0.62, f = 3.1, k = 30, cls = '' }: { c: string; n?: number; a?: number; f?: number; k?: number; cls?: string }) => <img className={'ros ' + cls} src={rosette(c, n, a, f, k)} alt="" />;
 export const waves = (c: string) => `url("${keep('w' + c, () => { let d = ''; for (let y = -14; y < 714; y += 4.2) for (let x = 0; x <= 480; x += 6) d += (x ? 'L' : 'M') + x + ' ' + (y + 7 * Math.sin(x / 31 + y / 50) + 4 * Math.sin(x / 13 - y / 37)).toFixed(1); return svg(480, 700, d, c, 0.5); })}")`;
-export const Band = ({ c }: { c: string }) => <img className="bandline" alt="" src={keep('b' + c, () => { let d = ''; for (let k = 0; k < 7; k++) for (const s of [1, -1]) for (let x = 0; x <= 340; x += 2) d += (x ? 'L' : 'M') + x + ' ' + (6 + s * 4.6 * Math.sin(x / 7 + k * 0.45)).toFixed(1); return svg(340, 12, d, c, 0.45); })} />;
+const band = (c: string) => keep('b' + c, () => { let d = ''; for (let k = 0; k < 7; k++) for (const s of [1, -1]) for (let x = 0; x <= 340; x += 2) d += (x ? 'L' : 'M') + x + ' ' + (6 + s * 4.6 * Math.sin(x / 7 + k * 0.45)).toFixed(1); return svg(340, 12, d, c, 0.45); });
+export const Band = ({ c }: { c: string }) => <img className="bandline" alt="" src={band(c)} />;
 /** Styles that turn an element into a sheet of printed paper. */
-export const paper = (pa: string, ink: string) => ({ '--pa': pa, '--ink': ink, '--waves': waves(ink + '44') }) as React.CSSProperties;
+export const paper = (pa: string, ink: string, lines = ink) => { shown.add('w' + lines + '44'); return { '--pa': pa, '--ink': ink, '--waves': waves(lines + '44') } as React.CSSProperties; };
+const shown = new Set<string>();
+export const DEED = '#3b2a1c'; // the lines on every deed and offer
 
 /** Two dice. While they roll, the faces change quickly and then slow down. */
 /** sure: false while the result is still on its way; the dice keep tumbling until then. */
@@ -75,3 +79,33 @@ export function Wheel({ at, turns, won, children }: { at: number; turns: number;
 }
 /** The engraved disc alone, for the picture of this board in the list. */
 export const Disc = () => <img className="ros disc" src={disc()} alt="" />;
+
+// ---- everything heavy is made ahead, in small pieces, while the phone has nothing else to do ----
+const PLAIN = '#3b3532';
+const rest = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 60));
+const ready: HTMLImageElement[] = []; // held, so that the browser keeps them
+const load = (u: string) => { const i = new Image(); i.src = u; ready.push(i); void i.decode().catch(() => {}); };
+/** Signs that are not in our own letters are looked up in the phone, which is slow the first time. */
+const signs = (extra: string) => {
+  const e = document.createElement('div'); e.setAttribute('aria-hidden', 'true'); e.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;white-space:nowrap';
+  e.innerHTML = ['500 16px', '700 16px', '700 13px', '500 14px'].map((f) => `<p style="font:${f} 'Source Serif 4',serif">✓★→$${extra}</p>`).join('') + ['24px', '21px', '40px'].map((f) => `<p style="font:700 ${f} var(--title)">Aa Яя ★→</p>`).join('');
+  document.body.appendChild(e); void e.offsetHeight; setTimeout(() => e.remove(), 4000);
+};
+/** The wavy lines have 14 000 points. As a finished picture they cost nothing to show, however often a panel opens. */
+function flat(key: string, u: string) {
+  const i = new Image(); i.onload = () => {
+    if (shown.has(key)) return; // already on the screen: changing it now would flicker
+    const c = document.createElement('canvas'); c.width = 720; c.height = 1050; c.getContext('2d')!.drawImage(i, 0, 0, 720, 1050);
+    c.toBlob((b) => { if (!b || shown.has(key)) return; const p = URL.createObjectURL(b); made.set(key, p); load(p); URL.revokeObjectURL(u); });
+  }; i.src = u;
+}
+let warmed = false;
+export function warm(extra: string, more: (() => void)[] = []) {
+  if (warmed) return; warmed = true;
+  const main = Object.values(LOOK).map((l) => l.ink), inks = [PLAIN, ...GROUP], first = main[0];
+  const wave = (c: string) => () => flat('w' + c + '44', waves(c + '44').slice(5, -2)), jobs = [wave(first), () => load(band(first)), () => signs(extra), ...more, ...main.slice(1).map(wave), () => load(disc()), ...Object.values(LOOK).filter((l) => l.pic).map((l) => () => load(pic('places/' + l.pic)!)),
+    ...Object.values(LOOK).map((l) => () => load(l.ink === LOOK.valley.ink ? rosette(l.ink, 14, 0.66, 4.2, 30) : rosette(l.ink, 9, 0.62, 3.1, 30))), ...[PLAIN, ...GROUP].map((c) => () => load(rosette(c, 11, 0.7, 3.4, 24))),
+    wave(DEED), ...inks.map((c) => () => load(band(c)))];
+  const next = () => { const f = jobs.shift(); if (!f) return; f(); rest(next); };
+  rest(next);
+}

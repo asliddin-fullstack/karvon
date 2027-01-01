@@ -5,10 +5,10 @@ import { speed } from '../shared/pace';
 import { PHRASES, REACTIONS } from '../shared/chat';
 import { AIR_RENT, canBuild, canMortgage, canRaise, canSell, canTrade, canWonder, costAt, FIGURES, fullSet, hasWonder, HOTEL, minBid, mineRisk, mortgageOf, redeemCost, rentAt, RULES, stopsOf, voters, taxAt, wonderCost, worth, MAX_DIGS, WHEEL, type LogItem, type Rules, type State } from '../shared/engine';
 import { api, buzz, inBrowser, inTelegram, startRoom, tg } from './api';
-import { Band, COLORS, Dice, Die, Figure, GROUP, LOOK, paper, pic, Print, Disc, PrizeSign, Rosette, Wheel } from './art';
+import { Band, COLORS, DEED, Dice, Die, Figure, GROUP, LOOK, paper, pic, Print, Disc, PrizeSign, Rosette, Wheel, warm } from './art';
 import { BoardView, Houses, Sign } from './Board';
 import { fill, texts, type Texts } from './i18n';
-import { play, setSound, soundOn } from './sound';
+import { play, setSound, soundOn, wake } from './sound';
 import { useStage } from './stage';
 import { useRoom, type Live, type View } from './useRoom';
 import './styles.css';
@@ -29,8 +29,9 @@ const I = {
 };
 const Icon = ({ n }: { n: keyof typeof I }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{I[n]}</svg>;
 const Avatar = ({ p }: { p: { color: number } }) => <Figure c={p.color} cls="avatar" />;
-function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
-  const { t } = use(); return <div className="shade" onClick={close}><section className="sheet paper" style={paper(LOOK.classic.pa, LOOK.classic.ink)} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}><header><h2>{title}</h2><button className="round" onClick={close} aria-label={t.back}><Icon n="close" /></button></header>{children}</section></div>;
+/** asleep: laid out already, but not shown yet, so that it opens at once. */
+function Sheet({ title, close, children, asleep = false }: { title: string; close: () => void; children: ReactNode; asleep?: boolean }) {
+  const { t } = use(); return <div className={'shade' + (asleep ? ' asleep' : '')} inert={asleep} onClick={close}><section className="sheet paper" style={paper(LOOK.classic.pa, LOOK.classic.ink)} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}><header><h2>{title}</h2><button className="round" onClick={close} aria-label={t.back}><Icon n="close" /></button></header>{children}</section></div>;
 }
 /** What the host can switch on and off, as small tiles. */
 function RuleTiles({ rules, set }: { rules: Rules; set?: (r: Rules) => void }) {
@@ -55,17 +56,19 @@ function Home({ enter, setLang, setNotify, note }: { enter: (c: string) => void;
   const load = () => api<RoomRow[]>('rooms').then(setRooms).catch(() => {});
   useEffect(() => { void load(); const i = setInterval(load, 8000); return () => clearInterval(i); }, []);
   const create = async () => { setBusy(true); try { enter((await api<{ code: string }>('rooms', o)).code); } catch (e) { setErr((e as Error).message); setSheet(''); setBusy(false); } };
+  const [early, setEarly] = useState(false); useEffect(() => { const i = setTimeout(() => setEarly(true), 700); return () => clearTimeout(i); }, []);
+  if (busy) return <Splash />; // at once, while the server makes the room
   return <main className="home"><button className="round gear" aria-label={t.settings} onClick={() => setSheet('settings')}><Icon n="gear" /></button><Cover /><Parade /><p className="tag">{t.tagline}</p>
     <div className="body">{err && <p className="alert" role="alert">{t.E[err] ?? t.E.oops}</p>}
       <button className="main" onClick={() => setSheet('new')}>{t.newGame}</button>
       <form className="row" onSubmit={(e) => { e.preventDefault(); if (code.length === 6) enter(code); }}><input id="code" value={code} maxLength={6} autoCapitalize="characters" autoComplete="off" placeholder={t.friendsCode} aria-label={t.friendsCode} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ''))} /><button className="teal" disabled={code.length !== 6}>{t.join}</button></form>
       <h2>{t.open}</h2>{rooms.length ? <ul className="list">{rooms.map((r) => <li key={r.code}><div className="grow"><b>{r.host}</b><span>{worldName(r.world, lang)}, {r.players}/{r.max}</span></div><button className="teal" onClick={() => enter(r.code)}>{t.join}</button></li>)}</ul> : <p>{t.noRooms}</p>}
       <div className="row two"><button onClick={() => { setSheet('stats'); api('stats').then(setStats).catch(() => {}); }}>{t.leaders}</button><button onClick={() => setSheet('rules')}>{t.rules}</button></div></div>
-    {sheet === 'new' && <Sheet title={t.newGame} close={() => setSheet('')}><Notes value={o.world} set={(world) => setO({ ...o, world })} /><RuleTiles rules={o.rules} set={(rules) => setO({ ...o, rules })} /><label className="check"><span><b>{t.openRoom}</b> {t.openSub}</span><input id="open" type="checkbox" checked={o.open} onChange={(e) => setO({ ...o, open: e.target.checked })} /></label><div className="stick"><button className="main" disabled={busy} onClick={create}>{fill(t.play, { w: worldName(o.world, lang) })}</button></div></Sheet>}
     {sheet === 'rules' && <Sheet title={t.rules} close={() => setSheet('')}><ul className="rules">{t.R.map((r) => <li key={r}>{r}</li>)}</ul><p className="hint">{t.credits}</p></Sheet>}
     {sheet === 'settings' && <Sheet title={t.settings} close={() => setSheet('')}><div className="seg" role="group" aria-label={t.language}>{([['uz', 'Oʻzbekcha'], ['ru', 'Русский'], ['en', 'English']] as [Lang, string][]).map(([l, a]) => <button key={l} lang={l} aria-pressed={l === lang} onClick={() => setLang(l)}>{a}</button>)}</div><div className="opts"><SoundCheck /><label className="check"><span>{t.notify}</span><input id="notify" type="checkbox" checked={me.notify} onChange={(e) => setNotify(e.target.checked)} /></label></div></Sheet>}
     {sheet === 'stats' && <Sheet title={t.leaders} close={() => setSheet('')}>{stats && <><p className="mine"><b>{stats.mine.points}</b> {t.points} <b>{stats.mine.wins}</b> {t.wins} <b>{stats.mine.games}</b> {t.games}</p>{stats.top.length ? <ol className="list">{stats.top.map((r: any, i: number) => <li key={i} className={r.me ? 'me' : ''}><b>{i + 1}</b><span className="grow">{r.name}</span><b>{r.points}</b></li>)}</ol> : <p>{t.noLeaders}</p>}<h3>{t.history}</h3><ul className="list">{stats.last.map((r: any) => <li key={r.ended_at}><span className="grow">{worldName(r.world, lang)}, {new Date(r.ended_at).toLocaleDateString(lang)}</span><b>{t.place} {r.place}/{r.players}</b></li>)}</ul></>}</Sheet>}
-  </main>;
+  
+    {(early || sheet === 'new') && <Sheet title={t.newGame} asleep={sheet !== 'new'} close={() => setSheet('')}><Notes value={o.world} set={(world) => setO({ ...o, world })} /><RuleTiles rules={o.rules} set={(rules) => setO({ ...o, rules })} /><label className="check"><span><b>{t.openRoom}</b> {t.openSub}</span><input id="open" type="checkbox" checked={o.open} onChange={(e) => setO({ ...o, open: e.target.checked })} /></label><div className="stick"><button className="main" disabled={busy} onClick={create}>{fill(t.play, { w: worldName(o.world, lang) })}</button></div></Sheet>}</main>;
 }
 
 const SoundCheck = () => { const { t } = use(), [on, set] = useState(soundOn); return <label className="check"><span>{t.sound}</span><input id="sound" type="checkbox" checked={on} onChange={(e) => { setSound(e.target.checked); set(e.target.checked); }} /></label>; };
@@ -124,7 +127,7 @@ function Deed({ v, i }: { v: View; i: number }) {
   const art = q.place && pic('places/' + q.place) ? q.place : '', airs = b.squares.filter((x) => x.kind === 'air').length, have = o && !o.mort && q.kind === 'air' ? stopsOf(s, o.by).filter((x) => b.squares[x].kind === 'air').length : 0;
   const rows: [string, string, boolean][] = q.kind === 'street' ? [[t.RT[0], num(rentTable(q.price)[0]), !!o && !o.level && !(v.rules.double && fullSet(s, o.by, q.group))], ...(v.rules.double ? [[t.RT[1], num(rentTable(q.price)[0] * 2), !!o && !o.level && fullSet(s, o.by, q.group)] as [string, string, boolean]] : []), ...[1, 2, 3, 4, 5].map((l): [string, string, boolean] => [t.RT[l + 1], num(rentTable(q.price)[l]), o?.level === l])]
     : q.kind === 'air' ? Array.from({ length: airs }, (_, k) => [fill(t.airN, { v: k + 1 }), num(AIR_RENT[k + 1]), have === k + 1]) : [[t.utilOne, '', false], [t.utilTwo, '', false]];
-  return <div className="deed paper" style={paper('#f5ecdc', ink)}><div className="dh"><small>{t.deed}</small><small>{o ? `${t.owner}: ${nameOf(v, o.by)}` : t.free}</small></div>{art && <Print n={art} />}
+  return <div className="deed paper" style={paper('#f5ecdc', ink, DEED)}><div className="dh"><small>{t.deed}</small><small>{o ? `${t.owner}: ${nameOf(v, o.by)}` : t.free}</small></div>{art && <Print n={art} />}
     <div className={'dt' + (art ? '' : ' tall')}><div className="seal"><Rosette c={ink} n={11} a={0.7} f={3.4} k={24} />{q.kind === 'street' ? <strong>{num(q.price)}</strong> : <Sign k={q.kind} />}</div><div><h1>{name}</h1><p>{q.kind === 'street' ? fill(t.oneOf, { v: b.groups[q.group].length }) : num(q.price)}</p></div></div><Band c={ink} />
     <dl className={q.kind === 'power' || q.kind === 'water' ? 'one' : ''}>{rows.map(([a, x, on]) => <div key={a} className={on && !o!.mort ? 'on' : ''}><dt>{a}</dt><dd>{x}</dd></div>)}{q.kind === 'street' && <div><dt>{t.houseCost}</dt><dd>{num(houseCost(q.group))}</dd></div>}</dl>
     {o?.mort && <p className="stamp">{t.mortgaged}</p>}{o && q.kind === 'street' && hasWonder(s, o.by, q.group) && <p className="stamp">★ {fill(t.wonderIs, { w: wonderName(q.group, lang) })}</p>}</div>;
@@ -254,3 +257,4 @@ function App() {
   return <Ctx.Provider value={{ t: texts[me.lang], lang: me.lang, me }}>{code ? <Room key={code} code={code} exit={(why) => { setNote(why); setCode(''); history.replaceState(null, '', location.pathname + (location.hostname === 'localhost' ? location.search.replace(/&?room=\w+/, '') : '')); }} /> : <Home enter={setCode} setLang={setLang} note={note} setNotify={(notify) => { setMe({ ...me, notify }); void api('me', { notify }).catch(() => {}); }} />}</Ctx.Provider>;
 }
 createRoot(document.getElementById('root')!).render(<App />);
+warm(REACTIONS.join(''), [() => wake(), ...WORLDS.map((w) => () => void board(w))]);

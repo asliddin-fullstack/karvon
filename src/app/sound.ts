@@ -4,12 +4,17 @@ const KEY = 'karvon-sound';
 let on = (() => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } })();
 export const soundOn = () => on;
 export function setSound(x: boolean) { on = x; try { localStorage.setItem(KEY, x ? 'on' : 'off'); } catch { /* private window */ } if (out) out.gain.value = x ? 0.55 : 0; if (x) play('coin'); }
-/** One audio engine for sounds and voice. Phones only let it start after a touch. */
-export function audio(): AudioContext {
+/** Making the engine takes long on a slow phone, so it is made early; it starts at the first touch. */
+export function wake() {
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: 'interactive' }); out = ctx.createGain(); out.gain.value = on ? 0.55 : 0; out.connect(ctx.destination);
     hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
+  return ctx;
+}
+/** One audio engine for sounds and voice. Phones only let it start after a touch. */
+export function audio(): AudioContext {
+  const ctx = wake();
   if (ctx.state !== 'running') void ctx.resume().catch(() => {});
   return ctx;
 }

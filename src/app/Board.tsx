@@ -18,7 +18,9 @@ export const Sign = ({ k }: { k: Kind }) => (k === 'street' ? null : <svg classN
 let pen: CanvasRenderingContext2D | null = null;
 const widths = new Map<string, number>();
 const wide = (s: string) => { const known = widths.get(s); if (known) return known; pen ??= document.createElement('canvas').getContext('2d')!; pen.font = '700 11px "Source Serif 4", serif'; const x = Math.max(1, pen.measureText(s).width / 11); widths.set(s, x); return x; };
-function useFonts() { const [n, ready] = useState(0); useEffect(() => { void Promise.all(['Aa', 'Яя'].map((x) => document.fonts.load('700 20px "Source Serif 4"', x))).then(() => { widths.clear(); ready(1); }).catch(() => {}); }, []); return n; }
+let letters = 0; // 1 when the fonts are here; asked for at the start, so the board is not laid out twice
+const fonts = Promise.all(['Aa', 'Яя'].map((x) => document.fonts.load('700 20px "Source Serif 4"', x))).then(() => { widths.clear(); letters = 1; }).catch(() => {});
+function useFonts() { const [n, ready] = useState(letters); useEffect(() => { if (!n) void fonts.then(() => ready(letters)); }, []); return n; }
 
 /** Small houses, or one hotel. There is always room for four, so they never run together. tall: one under the other. */
 export const Houses = ({ n, tall = false }: { n: number; tall?: boolean }) => {

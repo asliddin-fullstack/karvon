@@ -60,7 +60,7 @@ input[type=checkbox] { appearance: none; position: relative; width: 42px; min-he
 .done .list { padding: 6px 14px; } .rules { display: grid; gap: 10px; } .rules li { padding-left: 16px; position: relative; } .rules li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; background: var(--ink); }
 .mine { margin-bottom: 4px; }
 
-.shade { position: fixed; inset: 0; z-index: 60; background: #12060cb5; display: flex; align-items: center; justify-content: center; padding: 12px; }
+.shade { position: fixed; inset: 0; z-index: 60; background: #12060cb5; display: flex; align-items: center; justify-content: center; padding: 12px; } .shade.asleep { visibility: hidden; } .asleep .sheet { animation: none; }
 .sheet { width: 100%; max-width: 408px; max-height: 88dvh; outline: 1px solid color-mix(in srgb, var(--ink) 60%, transparent); outline-offset: -5px; border: 7px solid var(--pa); overflow: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0 9px 9px; display: flex; flex-direction: column; gap: 10px; animation: pop .2s ease-out; } @keyframes pop { from { transform: scale(.96); opacity: 0; } }
 .sheet > * { flex: none; } .sheet > header { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; margin: 0 -9px; padding: 4px 3px 2px 9px; background: var(--pa); } .sheet h2 { font-size: 24px; }
 .stick { position: sticky; bottom: -9px; background: var(--pa); padding: 6px 0 9px; margin-bottom: -9px; z-index: 5; } .stick button { width: 100%; }
