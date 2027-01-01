@@ -36,7 +36,7 @@ describe('classic rules', () => {
   it('lets players choose a free figure, or take one from a bot', () => {
     const s = lobby(2); join(s, 2, 'Bob'); const bob = s.players.at(-1)!; act(s, bob.id, { t: 'figure', c: 9 }, 0, rng(1)); expect(bob.color).toBe(9);
     act(s, bob.id, { t: 'figure', c: 1 }, 0, rng(1)); expect(bob.color).toBe(1); expect(s.players[1].color).toBe(9);
-    expect(() => act(s, bob.id, { t: 'figure', c: 0 }, 0, rng(1))).toThrow('figure'); expect(() => act(s, bob.id, { t: 'figure', c: 15 }, 0, rng(1))).toThrow('phase');
+    expect(() => act(s, bob.id, { t: 'figure', c: 0 }, 0, rng(1))).toThrow('figure'); expect(() => act(s, bob.id, { t: 'figure', c: 16 }, 0, rng(1))).toThrow('phase');
   });
   it('pays 200 for passing START', () => { const s = duel(); P(s, 'p1').pos = 38; roll(s, 1, 2); expect(P(s, 'p1').pos).toBe(1); expect(P(s, 'p1').cash).toBe(1700); expect(s.phase).toBe('offer'); });
   it('sells a street, then charges visitors', () => {
@@ -138,4 +138,14 @@ describe('voice relay', () => {
     const { encode, decode } = await import('../src/shared/adpcm'); const x = Float32Array.from({ length: 1600 }, (_, i) => 0.3 * Math.sin(i / 7) + 0.15 * Math.sin(i / 2.3)), first = encode(x), { data } = encode(x, first.step), y = decode(data);
     expect(data.length).toBe(804); let noise = 0, sound = 0; x.forEach((v, i) => { noise += (v - y[i]) ** 2; sound += v * v; }); expect(10 * Math.log10(sound / noise)).toBeGreaterThan(18);
   });
+});
+
+describe('ending early', () => {
+  it('has no round limit', () => { const s = duel(); s.round = 500; s.turn = 1; s.phase = 'end'; act(s, 'p2', { t: 'end' }, 0, rng(1)); expect([s.status, s.round]).toEqual(['play', 501]); });
+  it('ends when everybody still playing agrees, and the richest wins', () => {
+    const s = duel(); P(s, 'p2').cash = 5000; act(s, 'p1', { t: 'stop', on: true }, 0, rng(1)); expect(s.status).toBe('play');
+    act(s, 'p1', { t: 'stop', on: false }, 0, rng(1)); act(s, 'p2', { t: 'stop', on: true }, 0, rng(1)); expect(s.status).toBe('play');
+    act(s, 'p1', { t: 'stop', on: true }, 0, rng(1)); expect(s.status).toBe('done'); expect(P(s, 'p2').place).toBe(1);
+  });
+  it('does not wait for computer players', () => { const s = lobby(3); act(s, 'p1', { t: 'start' }, 0, rng(3)); act(s, 'p1', { t: 'stop', on: true }, 0, rng(1)); expect(s.status).toBe('done'); });
 });

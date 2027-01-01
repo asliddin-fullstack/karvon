@@ -10,7 +10,11 @@ export interface Deed { by: string; level: number; mort: boolean }
 export type Phase = 'roll' | 'offer' | 'auction' | 'debt' | 'fly' | 'spin' | 'mine' | 'end';
 export interface State {
   code: string; game: string; host: string; world: World; mode: 'quick' | 'long'; open: boolean;
-  status: 'lobby' | 'play' | 'done'; players: Player[]; next: number; turn: number; turnNo: number; round: number; rounds: number;
+  status: 'lobby' | 'play' | 'done'; players: Player[]; next: number; turn: number; turnNo: number; round: number;
+  /** People who want to stop now. When everybody still playing agrees, the richest player wins. */
+  stop: string[];
+  /** Since when nobody has had the game open. */
+  quiet?: number;
   phase: Phase; dice: [number, number]; rolled: number; deadline: number; owned: Record<number, Deed>;
   auction: { stop: number; bid: number; by: string | null; ends: number; botAt: number } | null;
   /** What the current player has to pay. to: a player, 'all' for everybody, null for the bank. */
@@ -25,19 +29,19 @@ export type Action =
   | { t: 'addBot' } | { t: 'kick'; id: string } | { t: 'set'; world?: World; mode?: 'quick' | 'long'; open?: boolean } | { t: 'start' } | { t: 'figure'; c: number }
   | { t: 'roll' } | { t: 'bail' } | { t: 'card' } | { t: 'buy' } | { t: 'pass' } | { t: 'bid'; n: number } | { t: 'settle' } | { t: 'raise' } | { t: 'giveUp' }
   | { t: 'build'; stop: number } | { t: 'sell'; stop: number } | { t: 'mortgage'; stop: number } | { t: 'redeem'; stop: number } | { t: 'wonder'; g: number }
-  | { t: 'fly'; to: number } | { t: 'spin' } | { t: 'dig' } | { t: 'take' } | { t: 'end' } | { t: 'leave' }
+  | { t: 'fly'; to: number } | { t: 'spin' } | { t: 'dig' } | { t: 'take' } | { t: 'end' } | { t: 'leave' } | { t: 'stop'; on: boolean }
   | { t: 'trade'; to: string; giveCash: number; getCash: number; give: number[]; get: number[] } | { t: 'accept'; id: number } | { t: 'reject'; id: number };
 
 export type Rng = () => number;
 export class RuleError extends Error {}
 const fail = (m: string): never => { throw new RuleError(m); };
-export const FIGURES = 15;
-export const START_CASH = 1500, SALARY = 200, BAIL = 50, HOTEL = 5, TRADE_MS = 45000, JACKPOT = 200, LONG_ROUNDS = 100, MAX_DIGS = 5;
+export const FIGURES = 16;
+export const START_CASH = 1500, SALARY = 200, BAIL = 50, HOTEL = 5, TRADE_MS = 45000, JACKPOT = 200, MAX_DIGS = 5;
 const BOTS = ['Sarbon', 'Vega', 'Zarina', 'Orion', 'Barlos', 'Lyra', 'Navroʻz', 'Altair', 'Humo', 'Rigel', 'Lola', 'Mira', 'Temur', 'Nova'];
 
 export const newState = (code: string, o: Partial<Pick<State, 'world' | 'mode' | 'open'>>): State => ({
   code, game: '', host: '', world: o.world ?? 'classic', mode: o.mode ?? 'quick', open: o.open ?? false,
-  status: 'lobby', players: [], next: 1, turn: 0, turnNo: 0, round: 1, rounds: 0, phase: 'roll', dice: [1, 1], rolled: 0, deadline: 0, owned: {}, auction: null, debt: null, card: null,
+  status: 'lobby', players: [], next: 1, turn: 0, turnNo: 0, round: 1, stop: [], phase: 'roll', dice: [1, 1], rolled: 0, deadline: 0, owned: {}, auction: null, debt: null, card: null,
   trades: [], log: [], logN: 0, doubles: 0, again: false, wonders: [], jackpot: JACKPOT, mine: null, spun: null, moves: [], moveN: 0,
 });
 const log = (s: State, k: string, x: Omit<LogItem, 'n' | 'k'> = {}) => { s.log.push({ n: ++s.logN, k, ...x }); if (s.log.length > 40) s.log.shift(); };
@@ -47,6 +51,8 @@ const find = (s: State, id: string) => s.players.find((p) => p.id === id) ?? fai
 const auto = (p: Player) => p.bot || p.away;
 const sq = (s: State, i: number) => board(s.world).squares[i];
 const setOf = (s: State, i: number) => board(s.world).groups[sq(s, i)?.group] ?? [];
+/** Who has to agree before a game is ended early: people who are still playing. */
+export const voters = (s: State) => alive(s).filter((p) => !auto(p));
 export const stopsOf = (s: State, id: string) => Object.keys(s.owned).map(Number).filter((i) => s.owned[i].by === id);
 
 // ---- rent, houses and worth ----
@@ -101,7 +107,6 @@ export function leaveLobby(s: State, id: string) {
   s.players = s.players.filter((p) => p.id !== id);
   if (s.host === id) s.host = s.players.find((p) => !p.bot)?.id ?? '';
 }
-export const roundsFor = (n: number) => (n <= 4 ? 20 : n <= 6 ? 16 : n <= 9 ? 11 : 8);
 /** Short games begin with a few streets already dealt, so sets come together in time. */
 export const dealFor = (n: number) => (n <= 6 ? 2 : 1);
 
@@ -109,7 +114,7 @@ function start(s: State, now: number, r: Rng) {
   if (s.players.length < 2) fail('few');
   const mix = <T>(l: T[]) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   mix(s.players);
-  s.status = 'play'; s.game = `${s.code}-${now}`; s.rounds = s.mode === 'quick' ? roundsFor(s.players.length) : LONG_ROUNDS; s.round = 1; s.turn = 0; s.turnNo = 1;
+  s.status = 'play'; s.game = `${s.code}-${now}`; s.round = 1; s.turn = 0; s.turnNo = 1; s.stop = [];
   if (s.mode === 'quick') { const l = mix(board(s.world).squares.filter((q) => q.kind === 'street').map((q) => q.i)); for (let k = dealFor(s.players.length); k > 0; k--) for (const p of s.players) s.owned[l.pop()!] = { by: p.id, level: 0, mort: false }; }
   log(s, 'start'); setPhase(s, 'roll', now);
 }
@@ -132,13 +137,13 @@ function nextTurn(s: State, now: number) {
   if (s.status !== 'play' || finishIfDone(s)) return;
   s.again = false; s.doubles = 0; s.debt = null; s.mine = null;
   for (let guard = 0; guard <= s.players.length; guard++) {
-    if (++s.turn >= s.players.length) { s.turn = 0; if (++s.round > s.rounds) return finish(s); }
+    if (++s.turn >= s.players.length) { s.turn = 0; s.round++; }
     if (!current(s).out) { s.turnNo++; return setPhase(s, 'roll', now); }
   }
 }
 function finishIfDone(s: State) { if (alive(s).length <= 1) { finish(s); return true; } return false; }
 function finish(s: State) {
-  s.round = Math.min(s.round, s.rounds); s.status = 'done'; s.auction = null; s.debt = null; s.mine = null; s.trades = []; s.deadline = 0;
+  s.stop = []; s.status = 'done'; s.auction = null; s.debt = null; s.mine = null; s.trades = []; s.deadline = 0;
   alive(s).sort((a, b) => worth(s, b.id) - worth(s, a.id)).forEach((p, i) => { p.place = i + 1; });
   log(s, 'win', { p: s.players.find((p) => p.place === 1)?.id });
 }
@@ -271,6 +276,7 @@ function checkTrade(s: State, t: Omit<Trade, 'id' | 'until'>) {
 export function act(s: State, id: string, a: Action, now: number, r: Rng): void {
   const { rolled, moveN } = s, spun = s.spun?.n;
   perform(s, id, a, now, r);
+  const deciding = voters(s); if (s.status === 'play' && deciding.length && deciding.every((p) => s.stop.includes(p.id))) return finish(s);
   if (s.status === 'play' && !s.auction) s.deadline += showMs(s.moves.filter((m) => m.id > moveN), s.rolled !== rolled, !!s.spun && s.spun.n !== spun);
 }
 function perform(s: State, id: string, a: Action, now: number, r: Rng): void {
@@ -305,6 +311,7 @@ function perform(s: State, id: string, a: Action, now: number, r: Rng): void {
     if (!finishIfDone(s) && mine && !s.auction) nextTurn(s, now);
     return;
   }
+  if (a.t === 'stop') { const was = s.stop.includes(id); s.stop = s.stop.filter((x) => x !== id); if (a.on) { s.stop.push(id); if (!was) log(s, 'stop', { p: id }); } return; }
   if (a.t === 'bid') {
     if (!s.auction) return fail('phase');
     if (!Number.isSafeInteger(a.n) || a.n < minBid(s) || s.auction.by === id) fail('bid');

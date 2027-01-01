@@ -6,7 +6,7 @@ A multiplayer property board game that runs inside Telegram. Buy streets, build 
 
 | Home | Choose a board | Choose a figure |
 |---|---|---|
-| ![Home screen](docs/screenshots/home.webp) | ![Five boards to choose from](docs/screenshots/boards.webp) | ![Fifteen museum figures](docs/screenshots/figures.webp) |
+| ![Home screen](docs/screenshots/home.webp) | ![Five boards to choose from](docs/screenshots/boards.webp) | ![Sixteen bronze figures](docs/screenshots/figures.webp) |
 
 | Classic | Landing on a street | Mr. Worldwide |
 |---|---|---|
@@ -19,13 +19,14 @@ A multiplayer property board game that runs inside Telegram. Buy streets, build 
 ## Features
 
 - **Classic rules:** colour sets, houses and hotels, mortgages, auctions, jail, Chance and Treasure cards, and bankruptcy
-- **Play with anyone:** invite friends with a link, join an open room, or add computer players
+- **Play with anyone:** invite friends with a picture card and a button, join an open room, or add computer players
 - **Live text chat and voice**, with a small speaker icon next to whoever is talking
 - **Trading** of streets and money between players
+- **No round limit:** play until one player is left, or end early when everybody agrees
 - **Quick or long games**, a leaderboard and turn notifications from the bot
 - **Three languages:** English, Russian and Uzbek
 - **Sounds and step-by-step moves**, so everybody can follow the game
-- **15 figures** to choose from, all real museum pieces
+- **16 bronze figures** to choose from
 
 ## Boards
 
@@ -85,10 +86,11 @@ npm run typecheck
    npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
    ```
 
-5. Connect the bot: `node scripts/setup-telegram.mjs https://<your address>`
+5. In BotFather, open your bot and switch on its main Mini App with the same address. Invitations then open the room with one tap.
+6. Connect the bot: `node scripts/setup-telegram.mjs https://<your address>`
 
 Voice may fail on some mobile networks without a relay. To add one, set the `TURN_KEY_ID` and `TURN_KEY_TOKEN` secrets from Cloudflare Realtime.
 
 ## Credits
 
-The engravings, photographs and figures come from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access) Open Access collection (CC0). Each one is listed with its source in [`credits.json`](src/app/pics/credits.json).
+The engravings and photographs come from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access) Open Access collection (CC0). Each one is listed with its source in [`credits.json`](src/app/pics/credits.json). The bronze figures were made for this game with AI.

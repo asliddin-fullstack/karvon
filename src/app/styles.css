@@ -22,7 +22,7 @@ button:active { transform: translateY(1px); }
 button:disabled { opacity: .45; cursor: default; }
 .main { background: var(--ink); color: var(--pa); }
 .link { border: 0; min-height: 36px; padding: 4px 8px; text-decoration: underline; text-underline-offset: 3px; font-weight: 500; }
-.round { width: 44px; min-height: 44px; padding: 0; border: 0; flex: none; }
+.round { position: relative; width: 44px; min-height: 44px; padding: 0; border: 0; flex: none; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 input, select { width: 100%; min-height: 46px; padding: 8px 12px; background: #fff3; border: 1.2px solid var(--ink); }
 input::placeholder { color: inherit; opacity: .7; }
@@ -75,7 +75,7 @@ input[type=checkbox] { width: 24px; min-height: 24px; height: 24px; accent-color
 .note em { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; display: grid; place-items: center; background: var(--ink); color: var(--pa); font-style: normal; font-weight: 700; } .note[aria-pressed=true] { outline: 3px solid var(--ink); }
 
 .lobby .top { display: flex; justify-content: space-between; align-items: flex-start; } .code { border: 0; padding: 0; min-height: 40px; font: 700 27px/1 var(--title); letter-spacing: .12em; color: var(--gold); }
-.dress { border: 0; padding: 0; min-height: 0; } .closet { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; } .closet button { padding: 8px 0 12px; } .closet .fig { width: 46px; height: 58px; } .closet [aria-pressed=true] { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+.dress { border: 0; padding: 0; min-height: 0; } .closet { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .closet button { padding: 8px 0 12px; } .closet .fig { width: 62px; height: 74px; } .closet [aria-pressed=true] { background: color-mix(in srgb, var(--ink) 22%, transparent); }
 .talk-row, .voicebar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .talk-row > button { flex: 1 1 130px; } .voicebar { flex: 1 1 260px; } .voicebar button { flex: 1; } .voicebar p { flex: 1 1 100%; font-size: 14px; line-height: 1.3; } .voicebar [data-hot] { box-shadow: 0 0 0 3px #7fd6a0; } .voicebar .live { background: #2f7d4f; color: #fff; border-color: #2f7d4f; }
 .foot { margin-top: auto; display: grid; gap: 8px; } .lobby .foot { position: sticky; bottom: 0; padding: 8px 0; background: #241219f2; z-index: 4; } .foot p { text-align: center; }
 .vmark { display: inline-flex; vertical-align: -3px; opacity: .75; } .vmark .icon { width: 16px; height: 16px; stroke-width: 2; } .vmark.talk { opacity: 1; animation: talk 1s infinite; } @keyframes talk { 50% { opacity: .5; } }
@@ -107,7 +107,7 @@ input[type=checkbox] { width: 24px; min-height: 24px; height: 24px; accent-color
 .mort p { opacity: .45; } .mort::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(-45deg, #0000 0 5px, color-mix(in srgb, var(--ink) 35%, transparent) 5px 6px); }
 .q.here { box-shadow: inset 0 0 0 2px var(--ink); } .co.here { box-shadow: inset 0 0 0 2px var(--pa); } .q:focus-visible { outline: 2px solid #b5352a; outline-offset: -2px; }
 @container (max-height: 23px) { .l small, .r small { display: none; } .q .sign { width: 13px; height: 13px; } .l em, .r em { height: 3px; } }
-.pawn { position: absolute; translate: -50% -100%; pointer-events: none; will-change: transform; } .pawn .fig { width: 39px; height: 48px; display: block; transform-origin: 50% 100%; scale: .645; transition: scale .42s cubic-bezier(.3, 0, .2, 1); } .pawn.cur .fig { scale: 1; will-change: transform; }
+.pawn { position: absolute; translate: -50% -100%; pointer-events: none; will-change: transform; } .pawn .fig { width: 39px; height: 48px; display: block; transform-origin: 50% 100%; scale: .645; transition: scale .42s cubic-bezier(.3, 0, .2, 1); } .pawn.cur .fig { scale: 1; will-change: transform; } .flip img { scale: -1 1; }
 .q.goal::before { content: ''; position: absolute; inset: 0; z-index: 2; box-shadow: inset 0 0 0 2.5px #b5352a; animation: goal .7s ease-in-out infinite alternate; } @keyframes goal { to { opacity: .35; } } .pawn.talk .fig i { box-shadow: 0 0 0 3px #ffe600, 0 0 10px #ffe600; }
 
 .mid { grid-area: 2 / 2 / -2 / -2; position: relative; display: flex; flex-direction: column; border: .6px solid var(--ink); outline: 2px solid var(--ink); outline-offset: -5px; padding: 8px 9px; overflow: hidden; gap: 4px; }

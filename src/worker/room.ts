@@ -6,7 +6,7 @@ import { whoIs } from './auth';
 import type { Env } from './env';
 import { asLang, BOT_TEXT, sendButton } from './telegram';
 
-const HOUR = 3600000;
+const HOUR = 3600000, PAUSE = HOUR / 4, FORGET = 7 * 24 * HOUR;
 const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 interface Tag { id?: string; last?: number; voice?: boolean; mic?: boolean; speaking?: boolean }
 export interface ChatLine { n: number; p: string; name: string; text: string }
@@ -18,7 +18,7 @@ export class Room extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(async () => {
       this.s = (await ctx.storage.get<State>('s')) ?? null;
       if (this.s && !WORLDS.includes(this.s.world)) { this.s = null; await ctx.storage.deleteAll(); } // a room from the old game
-      if (this.s) { this.s.moves ??= []; this.s.moveN ??= 0; }
+      if (this.s) { this.s.moves ??= []; this.s.moveN ??= 0; this.s.stop ??= []; }
     });
   }
 
@@ -52,7 +52,7 @@ export class Room extends DurableObject<Env> {
         const u = await whoIs(String(m.init ?? ''), this.env);
         if (!u) { err('auth'); return ws.close(4001); }
         const p = join(s, u.userId, u.firstName || 'Player');
-        p.away = false; p.misses = 0;
+        p.away = false; p.misses = 0; this.wake();
         for (const old of this.socketsOf(p.id)) if (old !== ws) old.close(4002);
         ws.serializeAttachment({ id: p.id } satisfies Tag);
         this.sendVoice();
@@ -103,7 +103,11 @@ export class Room extends DurableObject<Env> {
   async alarm() {
     const s = this.s; if (!s) return;
     const now = Date.now();
-    if (s.status === 'play') { tick(s, now, rng); return this.commit(); }
+    if (s.status === 'play') { // a game nobody watches stops after a while, and is forgotten after a week
+      if (this.ctx.getWebSockets().length) s.quiet = undefined; else s.quiet ??= now;
+      if (s.quiet && now - s.quiet > FORGET) { this.s = null; await this.ctx.storage.deleteAll(); return; }
+      if (s.quiet && now - s.quiet > PAUSE) { await this.ctx.storage.put('s', s); await this.ctx.storage.setAlarm(s.quiet + FORGET + 1000); return; }
+      tick(s, now, rng); return this.commit(); }
     if (!this.ctx.getWebSockets().length) { // an empty lobby or a finished game
       await this.env.DB.prepare('DELETE FROM rooms WHERE code = ?').bind(s.code).run();
       this.s = null; await this.ctx.storage.deleteAll(); return;
@@ -120,6 +124,12 @@ export class Room extends DurableObject<Env> {
     for (const w of this.ctx.getWebSockets()) { const g = w.deserializeAttachment() as Tag | null; if (g?.id && g.id !== tag.id && g.voice && to.has(g.id)) try { w.send(out); } catch { /* closing */ } }
   }
 
+  /** Somebody came back to a paused game: every clock goes on from now. */
+  private wake() {
+    const s = this.s!, now = Date.now(); s.quiet = undefined; if (s.status !== 'play') return;
+    const late = now - (s.auction ? s.auction.ends : s.deadline) + 5000; if (late < 15000) return;
+    s.deadline += late; if (s.auction) { s.auction.ends += late; s.auction.botAt += late; } for (const t of s.trades) t.until += late;
+  }
   private async lines() { return (await this.ctx.storage.get<ChatLine[]>('chat')) ?? []; }
   private sendVoice() {
     const v: Record<string, { mic: boolean; speaking: boolean }> = {};

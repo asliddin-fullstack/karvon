@@ -29,6 +29,9 @@ const along = (k: number, size: number, edge: string) => (k === 0 ? `calc(${edge
 /** How far from the middle of its square a figure stands. */
 const shift = (side: string, me: boolean, dx: number, dy: number) => (side === 't' ? [dx, (me ? 41 : 31) + dy] : side === 'b' ? [dx, (me ? -12 : -5) + dy] : side === 'l' ? [(me ? 39 : 28) + (dx + 12) * 0.6, 13 + dy] : [-(me ? 39 : 28) - (dx + 12) * 0.6, 13 + dy]);
 
+/** The statues look to the left; along the top and the left side they turn round. */
+const looksRight = (side: string) => side === 't' || side === 'l';
+
 /** One figure. It is always placed where it belongs; moving is an animation that starts from where it was, drawn by the graphics chip. */
 function Pawn({ p, i, b, me, place, move, talk }: { p: Player; i: number; b: Board; me: boolean; place: [number, number, number]; move: Move | null; talk: boolean }) {
   const el = useRef<HTMLSpanElement>(null), last = useRef<[number, number] | null>(null), done = useRef(0), [x, y, side] = cell(b, i), [dx, dy, z] = place, [px, py] = shift(side, me, dx, dy);
@@ -41,9 +44,10 @@ function Pawn({ p, i, b, me, place, move, talk }: { p: Player; i: number; b: Boa
     const at = (k: number) => { const [cx, cy, s] = cell(b, k), [ox, oy] = shift(s, true, 0, 0); return [mid(cx, b.w, ex, ring.clientWidth) + ox, mid(cy, b.h, ey, ring.clientHeight) + oy]; };
     const jump = move.how === 'jump', d = move.how === 'back' ? -1 : 1, path = [was, ...(jump ? [] : Array.from({ length: move.n - 1 }, (_, k) => at((move.from + d * (k + 1) + n * 2) % n))), now], ms = jump ? JUMP : stepMs(move.n);
     e.animate(path.map(([a, c]) => ({ transform: `translate(${a - now[0]}px, ${c - now[1]}px)`, easing: jump ? 'cubic-bezier(.5, 0, .3, 1)' : 'cubic-bezier(.4, .1, .5, 1)' })), { duration: ms * (path.length - 1) });
+    fig.querySelector('img')!.animate([b.squares[move.from].i, ...(jump ? [] : Array.from({ length: move.n - 1 }, (_, k) => (move.from + d * (k + 1) + n * 2) % n)), i].map((k) => ({ scale: looksRight(cell(b, k)[2]) ? '-1 1' : '1 1', easing: 'step-end' })), { duration: ms * (path.length - 1) });
     fig.animate([{ transform: 'none', easing: 'cubic-bezier(.2, .6, .4, 1)' }, { transform: jump ? 'translateY(-70px) scale(1.35)' : 'translateY(-10px)', easing: 'cubic-bezier(.6, 0, .8, .4)' }, { transform: 'none' }], { duration: ms, iterations: path.length - 1 });
   }, [i, px, py, move?.id]);
-  return <span ref={el} className={`pawn${me ? ' cur' : ''}${talk ? ' talk' : ''}`} style={{ left: `calc(${along(x, b.w, 'var(--ex)')} + ${px}px)`, top: `calc(${along(y, b.h, 'var(--ey)')} + ${py}px)`, zIndex: me ? 40 : 10 + y + z }}><Figure c={p.color} /></span>;
+  return <span ref={el} className={`pawn${me ? ' cur' : ''}${talk ? ' talk' : ''}${looksRight(side) ? ' flip' : ''}`} style={{ left: `calc(${along(x, b.w, 'var(--ex)')} + ${px}px)`, top: `calc(${along(y, b.h, 'var(--ey)')} + ${py}px)`, zIndex: me ? 40 : 10 + y + z }}><Figure c={p.color} /></span>;
 }
 
 interface S { v: View; here: number; goal: number; lang: string; pick: (i: number) => void; name: (q: Square) => string; fonts: number }

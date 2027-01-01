@@ -3,9 +3,9 @@ import type { World } from '../shared/boards';
 
 const files = import.meta.glob('./pics/**/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export const pic = (name: string): string | undefined => files[`./pics/${name}.webp`];
-/** Each player is a figure from the museum on a base in their own colour. The number is Player.color. */
-const FIGURE = ['lion', 'cat', 'horse', 'frog', 'bear', 'boar', 'eagle', 'bull', 'king', 'tortoise', 'pig', 'lady', 'dancer', 'bell', 'hippo'];
-export const COLORS = ['#e5484d', '#3b82f6', '#f5a524', '#30a46c', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#84cc16', '#6366f1', '#b45309', '#0ea5e9', '#dc97ff', '#f5f0e6', '#3f3a36'];
+/** Each player is a small bronze statue on a base in their own colour. The number is Player.color. */
+const FIGURE = ['lion', 'athlete', 'horse', 'eagle', 'stag', 'camel', 'knight', 'dancer', 'wolf', 'griffin', 'elephant', 'bull', 'owl', 'cat', 'bear', 'ram'];
+export const COLORS = ['#e5484d', '#3b82f6', '#f5a524', '#30a46c', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#84cc16', '#6366f1', '#b45309', '#0ea5e9', '#dc97ff', '#f5f0e6', '#3f3a36', '#8ecae6'];
 export const GROUP = ['#7a4f35', '#5c93a6', '#b85a77', '#d07a2c', '#b5352a', '#d3a324', '#3f7a4e', '#24508c', '#6d4a8c', '#2e2a28'];
 /** Paper, ink, and the engraving in the middle of each board. */
 export const LOOK: Record<World, { pa: string; ink: string; pic: string; note: string; at: string }> = {

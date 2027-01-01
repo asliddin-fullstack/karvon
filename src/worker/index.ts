@@ -1,8 +1,8 @@
-import { WORLDS } from '../shared/boards';
+import { WORLDS, worldName, type World } from '../shared/boards';
 import { whoIs } from './auth';
 import type { Env } from './env';
 import type { Room } from './room';
-import { asLang, CODE, onUpdate, telegram } from './telegram';
+import { asLang, CODE, inviteCard, onUpdate, roomLink, telegram } from './telegram';
 export { Room } from './room';
 
 const json = (x: unknown, status = 200) => Response.json(x, { status, headers: { 'cache-control': 'no-store' } });
@@ -38,6 +38,12 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       const o = { world: WORLDS.includes(body.world) ? body.world : 'classic', mode: body.mode === 'long' ? 'long' as const : 'quick' as const, open: body.open === true };
       for (let i = 0; i < 5; i++) { const code = newCode(); if (await room(env, code).create(code, o, url.origin)) return json({ code }); }
       return json({ e: 'oops' }, 500);
+    }
+    case 'POST /api/invite': {
+      if (!CODE.test(body.code)) return json({ e: 'gone' }, 404);
+      const world: World = WORLDS.includes(body.world) ? body.world : 'classic', lang = asLang(body.lang), link = await roomLink(env.TELEGRAM_BOT_TOKEN, env.BOT_NAME ?? botName, body.code);
+      const id = await inviteCard(env.TELEGRAM_BOT_TOKEN, u, lang, worldName(world, lang), world, url.origin, link).catch((e) => { console.warn('invite', String(e)); return null; });
+      return json({ link, id });
     }
     case 'GET /api/ice': { // servers that help phones find each other for voice; the relay is optional
       const stun = [{ urls: 'stun:stun.cloudflare.com:3478' }];
