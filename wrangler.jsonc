@@ -1,0 +1,12 @@
+// Karvon: Telegram Mini App. Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET.
+{
+  "name": "karvon-game",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "karvon", "database_id": "3db55bfd-7639-4a04-ab75-18f36a12ed2a" }],
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "assets": { "directory": "dist/app", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/telegram/*"] }
+}

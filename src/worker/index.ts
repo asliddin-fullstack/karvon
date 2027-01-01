@@ -1,0 +1,70 @@
+import { WORLDS } from '../shared/boards';
+import { whoIs } from './auth';
+import type { Env } from './env';
+import type { Room } from './room';
+import { asLang, CODE, onUpdate, telegram } from './telegram';
+export { Room } from './room';
+
+const json = (x: unknown, status = 200) => Response.json(x, { status, headers: { 'cache-control': 'no-store' } });
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 letters, so no bias
+const newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => LETTERS[b % 32]).join('');
+const room = (env: Env, code: string) => env.ROOM.get(env.ROOM.idFromName(code)) as unknown as DurableObjectStub<Room>;
+let botName = '';
+
+async function api(req: Request, env: Env, url: URL): Promise<Response> {
+  const ws = /^\/api\/ws\/(\w+)$/.exec(url.pathname);
+  if (ws) return CODE.test(ws[1]) ? room(env, ws[1]).fetch(req) : json({ e: 'gone' }, 404);
+
+  const u = await whoIs(req.headers.get('x-init-data') ?? '', env);
+  if (!u) return json({ e: 'auth' }, 401);
+  const body = req.method === 'POST' ? ((await req.json().catch(() => null)) as any) ?? {} : {};
+  switch (`${req.method} ${url.pathname}`) {
+    case 'GET /api/me': {
+      if (!botName && env.TELEGRAM_BOT_TOKEN && !env.DEV_FAKE_USER) botName = (await telegram<{ username: string }>(env.TELEGRAM_BOT_TOKEN, 'getMe').catch(() => ({ username: '' }))).username;
+      await env.DB.prepare('INSERT INTO users (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name').bind(u.userId, u.firstName).run();
+      const me = await env.DB.prepare('SELECT lang, notify FROM users WHERE id = ?').bind(u.userId).first<{ lang: string | null; notify: number }>();
+      return json({ name: u.firstName, lang: me?.lang ?? null, notify: !!me?.notify, bot: botName });
+    }
+    case 'POST /api/me': {
+      if (body.lang) await env.DB.prepare('UPDATE users SET lang = ? WHERE id = ?').bind(asLang(body.lang), u.userId).run();
+      if (typeof body.notify === 'boolean') await env.DB.prepare('UPDATE users SET notify = ? WHERE id = ?').bind(body.notify ? 1 : 0, u.userId).run();
+      return json({ ok: true });
+    }
+    case 'GET /api/rooms':
+      return json((await env.DB.prepare('SELECT code, host, world, mode, players, max FROM rooms WHERE size = \'\' AND updated_at > ? AND players < max ORDER BY updated_at DESC LIMIT 30').bind(Date.now() - 1500000).all()).results);
+    case 'POST /api/rooms': {
+      const o = { world: WORLDS.includes(body.world) ? body.world : 'classic', mode: body.mode === 'long' ? 'long' as const : 'quick' as const, open: body.open === true };
+      for (let i = 0; i < 5; i++) { const code = newCode(); if (await room(env, code).create(code, o, url.origin)) return json({ code }); }
+      return json({ e: 'oops' }, 500);
+    }
+    case 'GET /api/ice': { // servers that help phones find each other for voice; the relay is optional
+      const stun = [{ urls: 'stun:stun.cloudflare.com:3478' }];
+      if (!env.TURN_KEY_ID || !env.TURN_KEY_TOKEN) return json({ iceServers: stun });
+      const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, { method: 'POST', headers: { authorization: `Bearer ${env.TURN_KEY_TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify({ ttl: 14400 }) });
+      return r.ok ? json(await r.json()) : json({ iceServers: stun });
+    }
+    case 'GET /api/stats': {
+      const top = env.DB.prepare('SELECT u.name, SUM(r.points) points, SUM(r.place = 1) wins, COUNT(*) games, r.user_id = ? me FROM results r JOIN users u ON u.id = r.user_id GROUP BY r.user_id HAVING SUM(r.points) > 0 ORDER BY points DESC, wins DESC LIMIT 50').bind(u.userId);
+      const mine = env.DB.prepare('SELECT COALESCE(SUM(points), 0) points, COALESCE(SUM(place = 1), 0) wins, COUNT(*) games FROM results WHERE user_id = ?').bind(u.userId);
+      const last = env.DB.prepare('SELECT place, players, worth, world, ended_at FROM results WHERE user_id = ? ORDER BY ended_at DESC LIMIT 20').bind(u.userId);
+      const [a, b, c] = await env.DB.batch([top, mine, last]);
+      return json({ top: a.results, mine: b.results[0], last: c.results });
+    }
+  }
+  return json({ e: 'notfound' }, 404);
+}
+
+export default {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(req.url);
+    if (url.pathname === '/telegram/webhook' && req.method === 'POST') {
+      if (!env.TELEGRAM_WEBHOOK_SECRET || req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== env.TELEGRAM_WEBHOOK_SECRET) return new Response('unauthorized', { status: 401 });
+      const u = await req.json().catch(() => null);
+      const langOf = async (id: number) => (await env.DB.prepare('SELECT lang FROM users WHERE id = ?').bind(id).first<{ lang: string | null }>())?.lang ?? null;
+      ctx.waitUntil(onUpdate(u, env.TELEGRAM_BOT_TOKEN, url.origin, langOf).catch((e) => console.error('webhook', String(e))));
+      return new Response('ok');
+    }
+    if (url.pathname.startsWith('/api/')) return api(req, env, url).catch((e) => { console.error('api', e); return json({ e: 'oops' }, 500); });
+    return env.ASSETS.fetch(req);
+  },
+} satisfies ExportedHandler<Env>;
