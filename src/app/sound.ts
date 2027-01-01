@@ -56,6 +56,22 @@ const S = {
   win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => ring(i * 0.14, f, 0.2, 0.7)),
   message: () => { ring(0, 1245, 0.1, 0.2); ring(0.07, 1661, 0.1, 0.3); },
 };
+/** Low strings that swell and go. */
+function drone(l: number[], len: number, vol = 0.1) { const c = ctx!, t = c.currentTime; for (const f of l) { const o = c.createOscillator(), q = c.createBiquadFilter(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.value = f; q.frequency.value = 340; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.4); g.gain.linearRampToValueAtTime(0.0001, t + len); o.connect(q).connect(g).connect(out!); o.start(t); o.stop(t + len + 0.1); } }
+/** Long noise, such as rain or wind: how high, how long, how loud. */
+function wash(f: number, len: number, vol: number) { const c = ctx!, t = c.currentTime, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = hiss; s.loop = true; b.type = 'bandpass'; b.Q.value = 0.5; b.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.25); g.gain.linearRampToValueAtTime(0.0001, t + len); s.connect(b).connect(g).connect(out!); s.start(t); s.stop(t + len); }
+const boom = (f = 70, vol = 0.9, len = 0.7, at = 0) => note(f * 1.9, at, len, vol, 'sine', f * 0.55);
+/** Sounds of the films. */
+const F = {
+  whoosh: () => puff(300, 0, 0.75, 0.5, 0.8, 1500), paper: () => puff(900, 0, 0.8, 0.4, 0.8, 2600), hit: () => { boom(48, 0.95, 0.8); puff(2000, 0, 0.1, 0.35, 0.8, 300); }, thud: () => boom(62, 0.4, 0.4),
+  heart: () => { boom(46, 0.8, 0.26); boom(40, 0.55, 0.24, 0.19); }, off: () => { puff(1900, 0, 0.05, 0.6); boom(50, 0.7, 1); puff(1800, 0, 0.5, 0.25, 0.8, 200); }, night: () => drone([41, 61.7], 8, 0.12), open: () => drone([55, 82.4, 110], 6, 0.1),
+  match: () => { puff(4200, 0, 0.12, 0.6, 0.7, 2600); puff(1500, 0.1, 0.9, 0.25, 0.6, 700); }, lamp: () => { knock(0, 900, 0.25); ring(0.04, 1900, 0.05, 0.15); }, good: () => { ring(0, 523, 0.12, 0.9); ring(0.16, 784, 0.14, 1.2); }, wrong: () => { drone([58, 61.5], 2.2, 0.2); boom(44, 0.8, 1); },
+  rain: () => wash(2600, 9, 0.16), wind: () => wash(420, 9, 0.35), thunder: () => { puff(160, 0, 2.2, 0.9, 0.5, 60); boom(42, 0.7, 2); }, glass: () => { puff(5200, 0, 0.1, 0.7, 0.6); for (let i = 0; i < 9; i++) ring(0.03 + Math.random() * 0.5, 2200 + Math.random() * 3600, 0.07, 0.25); }, siren: () => { for (let i = 0; i < 3; i++) { note(560, i * 0.9, 0.46, 0.1, 'triangle', 880); note(880, i * 0.9 + 0.45, 0.46, 0.1, 'triangle', 560); } },
+  slam: () => { boom(38, 1, 1.5); puff(260, 0, 0.7, 0.9, 0.6, 70); ring(0.02, 147, 0.25, 1.6); }, gears: () => { for (let i = 0; i < 9; i++) { puff(420, i * 0.24, 0.1, 0.35, 2); knock(i * 0.24, 110, 0.2); } }, steps: () => { for (let i = 0; i < 5; i++) { knock(i * 0.52, 120, 0.3); } }, clock: () => { for (let i = 0; i < 6; i++) knock(i, i % 2 ? 1500 : 1900, 0.1); },
+  radio: () => { puff(1800, 0, 1.4, 0.3, 0.5, 3000); for (const t of [0.9, 1.1, 1.3, 1.7]) note(1150, t, 0.12, 0.08, 'square'); }, keys: () => { for (let i = 0; i < 22; i++) puff(2600 + Math.random() * 900, i * 0.085, 0.018, 0.3); }, slap: () => { puff(700, 0, 0.08, 0.9, 0.7, 250); boom(75, 0.9, 0.35); },
+};
+export type Effect = keyof typeof F;
+export function fx(k: Effect) { if (ready()) F[k](); }
 export type Sound = keyof typeof S;
 const ready = () => on && !document.hidden && audio().state === 'running';
 export function play(k: Sound) { if (ready()) S[k](); }

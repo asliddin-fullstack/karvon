@@ -6,13 +6,13 @@ Five multiplayer games for friends, inside Telegram: **Monopoly** on five boards
 
 **Play:** [@sky_corp_bot](https://t.me/sky_corp_bot)
 
-| Choose a game | Mafia: the night | Mafia: the morning paper |
+| Mafia: a ballot is opened | Mafia: what the night left | Mafia: the last words |
 |---|---|---|
-| ![Five painted strips, one for each game](docs/screenshots/games.webp) | ![Players around the table under the moon](docs/screenshots/mafia-night.webp) | ![A newspaper tells who was voted out](docs/screenshots/mafia-news.webp) |
+| ![A painted man behind the table, the ballot with a name in front of him](docs/screenshots/mafia-vote.webp) | ![A film still of the night with a line of text](docs/screenshots/mafia-night.webp) | ![The condemned player alone in the light](docs/screenshots/mafia-words.webp) |
 
 | Bunker | Durak | Burkozyol |
 |---|---|---|
-| ![Survivors in front of the shelter door](docs/screenshots/bunker.webp) | ![Beating cards on a green table](docs/screenshots/durak.webp) | ![A combination takes the lead](docs/screenshots/burkozyol.webp) |
+| ![A survivor at the table of the shelter](docs/screenshots/bunker.webp) | ![Beating cards on a green table](docs/screenshots/durak.webp) | ![A combination takes the lead](docs/screenshots/burkozyol.webp) |
 
 ## Monopoly
 
@@ -36,9 +36,9 @@ Five multiplayer games for friends, inside Telegram: **Monopoly** on five boards
 
 | Game | Players | In short |
 |---|---|---|
-| Mafia | 5–15 | Secret roles. The app is the host: nights, a morning newspaper, a minute each to speak, and a vote. |
-| Bunker | 4–16 | A disaster, and a shelter with room for half. Open a card each round and explain why you should go in. |
-| Durak | 2–6 | 36 cards, beat or take. Passing the attack on is a switch. |
+| Mafia | 5–15 | Secret roles, played like a film. Everybody sits at one table and every phone's camera flies to whoever speaks, accuses or votes. Each death has its own scene, and the end credits replay the vote that decided the game. |
+| Bunker | 4–16 | A disaster, and a shelter with room for half. Open a card each round and explain why you should go in. In round 3 the radio adds one more need, and a diary tells how the year went. |
+| Durak | 2–6 | 36 cards, beat or take. Throw cards with a swipe; hints are off unless you ask. Passing the attack on is a switch. |
 | Burkozyol | 2–4 | Four cards each, bura, molodka, Moscow and four ends. Twelve penalty points lose. |
 
 Each game has its own painted characters, computer players, chat and voice. At night in Mafia the town can't talk, and the dead only hear each other. Secrets never leave the server: every phone gets only what its player may see.

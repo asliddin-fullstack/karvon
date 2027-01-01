@@ -1,7 +1,7 @@
 import { after, alive, clock, fail, finish, note, own, pack, rank, suit, without, type Game, type Party, type Seat } from './core';
 export interface Durak {
   deck: number[]; /** The open card under the pack; its suit beats all others. */ trump: number; hands: Record<string, number[]>; /** What was put down, and what beat it (-1: nothing yet). */ table: [number, number][];
-  atk: string; def: string; /** Attackers who add nothing more. */ passed: string[]; taking: boolean; /** Most cards in this attack. */ max: number; bouts: number; gone: number; /** How the last attack ended, for the picture. */ last: { n: number; took: boolean; p: string } | null;
+  atk: string; def: string; /** Attackers who add nothing more. */ passed: string[]; taking: boolean; /** Most cards in this attack. */ max: number; bouts: number; gone: number; /** How the last attack ended, for the picture. */ last: { n: number; took: boolean; p: string } | null; /** The last card out of the last hand that became empty, for the film at the end. */ final?: { c: number; p: string };
 }
 type S = Party<Durak>;
 export const beats = (a: number, b: number, trump: number) => (suit(a) === suit(b) ? rank(a) > rank(b) : suit(a) === suit(trump));
@@ -39,6 +39,8 @@ const need = (s: S): Seat[] => {
   return alive(s).filter((p) => !d.passed.includes(p.id) && canAdd(d, p.id).length);
 };
 const next = (s: S, now: number, ms?: number) => { if (s.d.table.length && !need(s).length) settle(s, now); else clock(s, now, ms); };
+/** Now only people who hold a card of the right value are waited for, and that is their secret. */
+export const addersOnly = (s: Party) => { const d = s.d as Durak | null; return s.status === 'play' && !!d?.table.length && (d.taking || !open(d)); };
 export const durak: Game = {
   start(s: S, now, r) {
     const deck = pack(r), hands: Durak['hands'] = {}; for (const p of s.players) hands[p.id] = deck.splice(-6);
@@ -50,18 +52,18 @@ export const durak: Game = {
     const d = s.d, hand = d.hands[p.id]; if (p.out) fail();
     if (m.t === 'put') {
       const c = own(hand, m.c), ok = canAdd(d, p.id); if (c.some((x) => !ok.includes(x))) fail('card'); if (c.length > room(d) || (!d.table.length && c.some((x) => rank(x) !== rank(c[0])))) fail('card');
-      d.hands[p.id] = without(hand, c); d.table.push(...c.map((x): [number, number] => [x, -1])); return next(s, now, d.taking ? 15000 : undefined);
+      if (c.length === hand.length) d.final = { c: c[c.length - 1], p: p.id }; d.hands[p.id] = without(hand, c); d.table.push(...c.map((x): [number, number] => [x, -1])); return next(s, now, d.taking ? 15000 : undefined);
     }
     if (m.t === 'done') { if (p.id === d.def || !d.table.length || (open(d) && !d.taking)) fail(); if (!d.passed.includes(p.id)) d.passed.push(p.id); return need(s).length ? undefined : settle(s, now); }
     if (p.id !== d.def || d.taking || !open(d)) fail();
     if (m.t === 'take') { d.taking = true; d.passed = []; note(s, 'takes', { p: p.id }); return next(s, now, 15000); }
     if (m.t === 'beat') {
       const [c] = own(hand, m.c), i = Number.isInteger(m.on) ? m.on : d.table.findIndex((t) => t[1] < 0 && beats(c, t[0], d.trump)), t = d.table[i]; if (!t || t[1] >= 0 || !beats(c, t[0], d.trump)) return fail('card');
-      t[1] = c; d.hands[p.id] = without(hand, [c]); d.passed = []; return next(s, now, open(d) ? undefined : 20000);
+      t[1] = c; if (hand.length === 1) d.final = { c, p: p.id }; d.hands[p.id] = without(hand, [c]); d.passed = []; return next(s, now, open(d) ? undefined : 20000);
     }
     if (m.t === 'shift') {
       const [c] = own(hand, m.c); if (!canShift(s, d).includes(c)) fail('card');
-      d.hands[p.id] = without(hand, [c]); d.table.push([c, -1]); d.atk = p.id; d.def = after(s, p.id).id; d.max = Math.min(s.opts.five && d.bouts === 1 ? 5 : 6, d.hands[d.def].length); d.passed = []; note(s, 'shifted', { p: p.id, q: d.def }); return clock(s, now);
+      if (hand.length === 1) d.final = { c, p: p.id }; d.hands[p.id] = without(hand, [c]); d.table.push([c, -1]); d.atk = p.id; d.def = after(s, p.id).id; d.max = Math.min(s.opts.five && d.bouts === 1 ? 5 : 6, d.hands[d.def].length); d.passed = []; note(s, 'shifted', { p: p.id, q: d.def }); return clock(s, now);
     }
     fail();
   },

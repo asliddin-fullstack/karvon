@@ -2,7 +2,7 @@ import type { Rng } from '../engine';
 import { bunker } from './bunker';
 import { burkozel } from './burkozel';
 import { auto, CAST, fail, LIMIT, note, OPTS, seatOf, type Game, type Kind, type Move, type Party, type Seat } from './core';
-import { durak } from './durak';
+import { addersOnly, durak } from './durak';
 import { mafia } from './mafia';
 export * from './core';
 export const GAMES: Record<Kind, Game> = { mafia, bunker, durak, burkozel };
@@ -45,4 +45,4 @@ export function tickParty(s: Party, now: number, r: Rng): void {
 }
 export const alarmParty = (s: Party, now: number): number | null => (s.status !== 'play' || s.paused ? null : Math.max(now + 50, need(s).some(auto) ? Math.min(s.botAt, s.deadline) : s.deadline));
 /** What one player gets to see, without Telegram ids and other people's secrets. */
-export const viewParty = (s: Party, id: string, online: (p: Seat) => boolean) => ({ ...s, players: s.players.map(({ uid: _u, ...p }) => ({ ...p, online: p.bot || online(p) })), d: s.d && GAMES[s.kind].view(s, id), must: s.phase === 'night' || s.phase === 'claim' ? need(s).filter((p) => p.id === id).map((p) => p.id) : need(s).map((p) => p.id), hears: GAMES[s.kind].hears?.(s, id) ?? null });
+export const viewParty = (s: Party, id: string, online: (p: Seat) => boolean) => ({ ...s, players: s.players.map(({ uid: _u, ...p }) => ({ ...p, online: p.bot || online(p) })), d: s.d && GAMES[s.kind].view(s, id), must: s.phase === 'night' || s.phase === 'claim' || (s.kind === 'durak' && addersOnly(s)) ? need(s).filter((p) => p.id === id).map((p) => p.id) : need(s).map((p) => p.id), hears: GAMES[s.kind].hears?.(s, id) ?? null });

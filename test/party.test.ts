@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actParty, alarmParty, joinParty, LIMIT, KINDS, newParty, tickParty, viewParty, need, type Kind, type Party } from '../src/shared/party';
+import { actParty, countMs, alarmParty, joinParty, LIMIT, KINDS, newParty, tickParty, viewParty, need, type Kind, type Party } from '../src/shared/party';
 import { beats, canAdd, type Durak } from '../src/shared/party/durak';
 import { beatsAll, canLead, combo, force, points, type Burkozel } from '../src/shared/party/burkozel';
 import { bad, type Mafia } from '../src/shared/party/mafia';
@@ -25,6 +25,7 @@ it('the night: the doctor saves, the detective learns, the dead are silent', () 
   const r = rnd(3), s = table('mafia', 8, r), d: Mafia = s.d; for (const p of s.players) actParty(s, p.id, { t: 'ok' }, 1, r); expect(s.phase).toBe('night');
   const by = (x: string) => s.players.find((p) => d.roles[p.id] === x)!, t = by('town'), gang = s.players.filter((p) => bad(d.roles[p.id])); expect(viewParty(s, t.id, () => true).hears).toEqual([]); expect(viewParty(s, gang[0].id, () => true).hears).toHaveLength(2); expect(viewParty(s, t.id, () => true).must).toEqual([]);
   expect(() => actParty(s, t.id, { t: 'pick', id: gang[0].id }, 2, r)).toThrow(); for (const g of gang) actParty(s, g.id, { t: 'pick', id: t.id }, 2, r); actParty(s, by('doctor').id, { t: 'pick', id: t.id }, 2, r); actParty(s, by('detective').id, { t: 'pick', id: gang[0].id }, 2, r);
+  expect(s.phase).toBe('night'); tickParty(s, s.deadline, r); // the night takes a moment to end
   expect(s.phase).toBe('morning'); expect(t.out).toBe(false); expect(d.fell?.how).toBe('saved'); expect(d.known[by('detective').id]).toEqual([{ id: gang[0].id, yes: true }]);
 });
 it('durak: beating, adding and taking', () => {
@@ -45,3 +46,12 @@ it('bunker: half stay, and the votes add up', () => { for (let n = 4; n <= 16; n
   const r = rnd(8), s = table('bunker', 8, r, { special: false }); run(s, r); const d: Bunker = s.d; expect(s.players.filter((p) => !p.out)).toHaveLength(4); expect(d.tale).toHaveLength(5); });
 it('a player who leaves is replaced and can come back', () => { const r = rnd(2), s = table('durak', 3, r); actParty(s, 'p1', { t: 'leave' }, 5, r); expect(s.players[0].away).toBe(true); expect(joinParty(s, 1, 'Ann').quit).toBeUndefined(); expect(() => joinParty(s, 2, 'Bob')).toThrow('started'); });
 it('stops while paused', () => { const r = rnd(2), s = table('burkozel', 2, r), t = s.deadline; actParty(s, 'p1', { t: 'pause', on: true }, 1000, r); expect(alarmParty(s, 2000)).toBeNull(); expect(() => actParty(s, 'p1', { t: 'put', c: [1] }, 2000, r)).toThrow('paused'); actParty(s, 'p1', { t: 'pause', on: false }, 6000, r); expect(s.deadline).toBe(t + 5000); });
+it('mafia: the ballots are opened, last words are said alone, and the film stays secret', () => {
+  const r = rnd(4), s = table('mafia', 6, r, { doctor: false }), d: Mafia = s.d, on = () => true; for (const p of s.players) actParty(s, p.id, { t: 'ok' }, 1, r); let t = 1; while (s.phase !== 'vote') { t = alarmParty(s, t)!; tickParty(s, t, r); }
+  const l = s.players.filter((p) => !p.out), [x, y] = l; expect(d.story).toHaveLength(1); expect((viewParty(s, x.id, on).d as any).story).toEqual([]);
+  for (const p of l) actParty(s, p.id, { t: 'vote', id: p === x ? y.id : x.id }, t, r); expect(s.phase).toBe('count'); expect(s.deadline).toBe(t + countMs(l.length)); expect((viewParty(s, y.id, on).d as any).votes[x.id]).toBe(y.id);
+  t = s.deadline; tickParty(s, t, r); expect([s.phase, d.speaker, x.out]).toEqual(['words', x.id, false]); expect(viewParty(s, y.id, on).hears).toEqual([]); expect(viewParty(s, x.id, on).hears).toBeNull(); expect(() => actParty(s, y.id, { t: 'done' }, t, r)).toThrow();
+  actParty(s, x.id, { t: 'done' }, t, r); expect([s.phase, x.out, d.fell?.id, d.story[0].out]).toEqual(['verdict', true, x.id, x.id]);
+});
+it('bunker: the radio adds something the shelter lacks', () => { const r = rnd(6), s = table('bunker', 8, r), d: Bunker = s.d; let t = 1; while (d.round < 3) { expect(d.lacks).toHaveLength(1); t = alarmParty(s, t)!; tickParty(s, t, r); } expect(d.lacks).toHaveLength(2); expect(new Set(d.lacks).size).toBe(2); run(s, r); const q = table('bunker', 8, r, { radio: false }); run(q, r); expect((q.d as Bunker).lacks).toHaveLength(1); });
+it('durak: nobody learns who holds a card to add', () => { const r = rnd(1), s = table('durak', 3, r), d: Durak = s.d; Object.assign(d, { trump: 35, atk: 'p1', def: 'p2', max: 5, table: [[0, 1]], passed: [], hands: { p1: [9, 3], p2: [12, 13, 14], p3: [18, 22] } }); expect(need(s)).toHaveLength(2); expect(viewParty(s, 'p1', () => true).must).toEqual(['p1']); expect(viewParty(s, 'p2', () => true).must).toEqual([]); });
