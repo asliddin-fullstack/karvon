@@ -447,13 +447,6 @@
   "licence": "CC0, Cleveland Museum of Art"
  },
  {
-  "picture": "silk",
-  "title": "Fragment of Silk Damask Textile",
-  "year": "1500s",
-  "page": "https://clevelandart.org/art/1953.481",
-  "licence": "CC0, Cleveland Museum of Art"
- },
- {
   "picture": "ankara",
   "title": "Serveti funun-1893-07-20-1 Ankara",
   "by": "Servet-i Fünun Dergisi",
@@ -579,7 +572,7 @@
   "by": "Made for this game with AI",
   "year": "2027",
   "page": "",
-  "licence": "Drawn for Karvon"
+  "licence": "Drawn for Sky Games"
  },
  {
   "picture": "darwin",
@@ -587,7 +580,7 @@
   "by": "Made for this game with AI",
   "year": "2027",
   "page": "",
-  "licence": "Drawn for Karvon"
+  "licence": "Drawn for Sky Games"
  },
  {
   "picture": "amman",
@@ -875,7 +868,7 @@
   "by": "Made for this game with AI",
   "year": "2027",
   "page": "",
-  "licence": "Drawn for Karvon"
+  "licence": "Drawn for Sky Games"
  },
  {
   "picture": "wheel frame",
@@ -883,6 +876,150 @@
   "by": "Made for this game with AI",
   "year": "2027",
   "page": "",
-  "licence": "Made for Karvon"
+  "licence": "Made for Sky Games"
+ },
+ {
+  "picture": "sky",
+  "title": "Clouds in Moonlight",
+  "by": "Knud Baade",
+  "year": "1843",
+  "page": "https://commons.wikimedia.org/wiki/File:Knud_Baade_-_Clouds_in_Moonlight_-_NG.M.02666_-_National_Museum_of_Art,_Architecture_and_Design.jpg",
+  "licence": "Public domain"
+ },
+ {
+  "picture": "party/r-sheriff",
+  "title": "The Posse (detail)",
+  "by": "William Henry Dethlef Koerner",
+  "year": "1931",
+  "page": "https://commons.wikimedia.org/wiki/File:The_Posse_by_William_Henry_Dethlef_Koerner,_1931.jpg",
+  "licence": "Public domain"
+ },
+ {
+  "picture": "party/r-lover",
+  "title": "Portrait of an Unknown Woman (detail)",
+  "by": "Ivan Kramskoi",
+  "year": "1883",
+  "page": "https://commons.wikimedia.org/wiki/File:Kramskoy_Portrait_of_a_Woman.jpg",
+  "licence": "Public domain"
+ },
+ {
+  "picture": "cine/room-train",
+  "title": "Night train, the wall of the carriage",
+  "by": "Made for this game with AI",
+  "year": "2027",
+  "page": "",
+  "licence": "Made for Sky Games"
+ },
+ {
+  "picture": "cine/view-train, cine/train-n1",
+  "title": "Patches of Moonlight in a Forest. Winter",
+  "by": "Arkhip Kuindzhi",
+  "year": "1898–1908",
+  "page": "https://commons.wikimedia.org/wiki/File:0852Ha._%D0%9A%D1%83%D0%B8%D0%BD%D0%B4%D0%B6%D0%B8_%D0%90.%D0%98._%D0%9F%D1%8F%D1%82%D0%BD%D0%B0_%D0%BB%D1%83%D0%BD%D0%BD%D0%BE%D0%B3%D0%BE_%D1%81%D0%B2%D0%B5%D1%82%D0%B0_%D0%B2_%D0%BB%D0%B5%D1%81%D1%83._%D0%97%D0%B8%D0%BC%D0%B0,_1900-1910.jpg",
+  "licence": "Public domain"
+ },
+ {
+  "picture": "cine/train-n0",
+  "title": "Winter landscape",
+  "by": "Vasily Vereshchagin",
+  "year": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Vasilij_Vasiljevi%C4%8D_Vere%C5%A1%C4%8Dagin_-_Zimn%C3%A1_krajinka_-_O_1517_-_Slovak_National_Gallery.jpg",
+  "licence": "Public domain"
+ },
+ {
+  "picture": "cine/train-quiet",
+  "title": "Winter Scene in Little Russia",
+  "by": "Ivan Aivazovsky",
+  "year": "1868",
+  "page": "https://commons.wikimedia.org/wiki/File:Ivan_Constantinovich_Aivazovsky_-_Winter_Scene_in_Little_Russia.JPG",
+  "licence": "Public domain"
+ },
+ {
+  "picture": "cine/view-ship",
+  "title": "The Black Sea",
+  "by": "Ivan Aivazovsky",
+  "year": "1881",
+  "page": "https://commons.wikimedia.org/wiki/File:%D0%98%D0%B2%D0%B0%D0%BD_%D0%9A%D0%BE%D0%BD%D1%81%D1%82%D0%B0%D0%BD%D1%82%D0%B8%D0%BD%D0%BE%D0%B2%D0%B8%D1%87_%D0%90%D0%B9%D0%B2%D0%B0%D0%B7%D0%BE%D0%B2%D1%81%D0%BA%D0%B8%D0%B9_-_%D0%A7%D0%B5%D1%80%D0%BD%D0%BE%D0%B5_%D0%BC%D0%BE%D1%80%D0%B5_%28%D0%BD%D0%B0_%D0%A7%D0%B5%D1%80%D0%BD%D0%BE%D0%BC_%D0%BC%D0%BE%D1%80%D0%B5_%D0%BD%D0%B0%D1%87%D0%B8%D0%BD%D0%B0%D0%B5%D1%82_%D1%80%D0%B0%D0%B7%D1%8B%D0%B3%D1%80%D1%8B%D0%B2%D0%B0%D1%82%D1%8C%D1%81%D1%8F_%D0%B1%D1%83%D1%80%D1%8F%29_-_Google_Art_Project.jpg",
+  "licence": "Public domain"
+ },
+ {
+  "picture": "cine/ship-n0",
+  "title": "Breaking Wave",
+  "by": "Ivan Aivazovsky",
+  "year": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Breaking_Wave_(by_Ivan_Aivazovsky).jpg",
+  "licence": "Public domain"
+ },
+ {
+  "picture": "cine/ship-n1",
+  "title": "Seascape with a full moon",
+  "by": "Ivan Aivazovsky",
+  "year": "1857",
+  "page": "https://commons.wikimedia.org/wiki/File:%D0%98%D0%B2%D0%B0%D0%BD_%D0%9A._%D0%90%D0%B9%D0%B2%D0%B0%D0%B7%D0%BE%D0%B2%D1%81%D0%BA%D0%B8%D0%B9_-_%D0%9C%D0%BE%D1%80%D1%81%D0%BA%D0%BE%D0%B9_%D0%BF%D0%B5%D0%B9%D0%B7%D0%B0%D0%B6_%D1%81_%D0%BF%D0%BE%D0%BB%D0%BD%D0%BE%D0%B9_%D0%BB%D1%83%D0%BD%D0%BE%D0%B9_(1857).jpg",
+  "licence": "Public domain"
+ },
+ {
+  "picture": "cine/ship-quiet",
+  "title": "Ship at Anchor in Calm Waters",
+  "by": "Ivan Aivazovsky",
+  "year": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Ship_at_anchor_in_calm_waters).jpg",
+  "licence": "Public domain"
+ },
+ {
+  "picture": "cine/room-bukhara, cine/bukhara-n1",
+  "title": "The Doors of Tamerlane (changed)",
+  "by": "Vasily Vereshchagin",
+  "year": "1872",
+  "page": "https://commons.wikimedia.org/wiki/File:%D0%94%D0%B2%D0%B5%D1%80%D0%B8_%D0%A2%D0%B8%D0%BC%D1%83%D1%80%D0%B0_(%D0%A2%D0%B0%D0%BC%D0%B5%D1%80%D0%BB%D0%B0%D0%BD%D0%B0).jpg",
+  "licence": "Public domain"
+ },
+ {
+  "picture": "cine/view-bukhara",
+  "title": "Bukhara (cropped, toned like a painting)",
+  "by": "Pouria Afkhami aka pixoos",
+  "year": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Bukhara_by_Pouria_Afkhami_aka_pixoos_01.jpg",
+  "licence": "CC BY-SA 4.0, and so is the changed picture"
+ },
+ {
+  "picture": "cine/bukhara-n0",
+  "title": "Museum 4A7A3211: a painting by Vereshchagin in the Russian Museum (cropped, darker)",
+  "by": "Vasily Vereshchagin, photo by Ninara",
+  "year": "2017",
+  "page": "https://commons.wikimedia.org/wiki/File:Museum_4A7A3211_(36390048681).jpg",
+  "licence": "CC BY 2.0"
+ },
+ {
+  "picture": "cine/bukhara-quiet",
+  "title": "The Main Street in Samarkand, from the Height of the Citadel",
+  "by": "Vasily Vereshchagin",
+  "year": "1869–1870",
+  "page": "https://commons.wikimedia.org/wiki/File:%D0%93%D0%BB%D0%B0%D0%B2%D0%BD%D0%B0%D1%8F_%D1%83%D0%BB%D0%B8%D1%86%D0%B0_%D0%B2_%D0%A1%D0%B0%D0%BC%D0%B0%D1%80%D0%BA%D0%B0%D0%BD%D0%B4%D0%B5_%D1%81_%D0%B2%D1%8B%D1%81%D0%BE%D1%82%D1%8B_%D1%86%D0%B8%D1%82%D0%B0%D0%B4%D0%B5%D0%BB%D0%B8_%D1%80%D0%B0%D0%BD%D0%BD%D0%B8%D0%BC_%D1%83%D1%82%D1%80%D0%BE%D0%BC.jpg",
+  "licence": "Public domain"
+ },
+ {
+  "picture": "voice/en",
+  "title": "The narrator in English",
+  "by": "Kokoro 82M by hexgrad, made with sherpa-onnx",
+  "year": "2027",
+  "page": "https://huggingface.co/hexgrad/Kokoro-82M",
+  "licence": "Apache-2.0"
+ },
+ {
+  "picture": "voice/ru",
+  "title": "The narrator in Russian",
+  "by": "Piper, voice “dmitri”, deepened",
+  "year": "2027",
+  "page": "https://huggingface.co/rhasspy/piper-voices",
+  "licence": "CC0 recordings"
+ },
+ {
+  "picture": "voice/uz",
+  "title": "The narrator in Uzbek",
+  "by": "Meta MMS, deepened",
+  "year": "2027",
+  "page": "https://huggingface.co/facebook/mms-tts-uzb-script_cyrillic",
+  "licence": "CC BY-NC 4.0: not for commercial use"
  }
 ]

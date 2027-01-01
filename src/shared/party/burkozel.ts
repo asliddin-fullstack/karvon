@@ -41,7 +41,7 @@ function collect(s: S, now: number) {
 }
 function play(s: S, p: Seat, c: number[], down: boolean, now: number) {
   const d = s.d; d.hands[p.id] = without(d.hands[p.id], c); d.trick.push({ p: p.id, c, down }); if (!down) d.best = d.trick.length - 1;
-  if (d.trick.length === s.players.length) { s.phase = 'show'; note(s, 'trick', { p: d.trick[d.best].p }); return clock(s, now, 2600); }
+  if (d.trick.length === s.players.length) { s.phase = 'show'; note(s, 'trick', { p: d.trick[d.best].p }); return clock(s, now, 1900); }
   d.turn = after(s, p.id).id; clock(s, now);
 }
 export const burkozel: Game = {

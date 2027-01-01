@@ -38,7 +38,7 @@ const Parade = ({ l = [6, 0, 1, 2, 3, 7] }: { l?: number[] }) => <div className=
 const Cover = ({ name }: { name: string }) => <div className="cover paper" style={paper(LOOK.classic.pa, LOOK.classic.ink)}><Print n="arch" at="50% 30%" /><h1>{name}</h1><Band c={LOOK.classic.ink} /></div>;
 
 function Languages({ pick }: { pick: (l: Lang) => void }) {
-  return <main className="langs"><Cover name="Karvon" /><Parade /><div className="signs">{([['uz', 'Oʻzbekcha', 'Oʻyinni oʻzbek tilida boshlang'], ['ru', 'Русский', 'Начните игру на русском'], ['en', 'English', 'Start the game in English']] as [Lang, string, string][]).map(([l, a, b]) => <button key={l} lang={l} onClick={() => pick(l)}><b>{a}</b><span>{b}</span></button>)}</div></main>;
+  return <main className="langs"><div className="skyname"><h1>Sky Games</h1></div><Parade /><div className="signs">{([['uz', 'Oʻzbekcha', 'Oʻyinni oʻzbek tilida boshlang'], ['ru', 'Русский', 'Начните игру на русском'], ['en', 'English', 'Start the game in English']] as [Lang, string, string][]).map(([l, a, b]) => <button key={l} lang={l} onClick={() => pick(l)}><b>{a}</b><span>{b}</span></button>)}</div></main>;
 }
 
 const STRIP: Record<Kind, [string, string]> = { mafia: ['mafia-room', ''], bunker: ['bunker-door', ''], durak: ['cloth-green', 'cast/durak0'], burkozel: ['cloth-red', 'cast/burkozel7'] };
@@ -212,7 +212,7 @@ function Game({ live, send, home }: { live: Live; send: Send; home: () => void }
   return <main className={'game ' + v.world} style={{ '--f': speed(v.rules.fast) } as React.CSSProperties}><header className="bar"><h1>{worldName(v.world, lang)}</h1><span>{fill(t.round, { v: v.round })}</span>{boss && <button className="round" aria-label={v.paused ? t.resume : t.pause} onClick={() => act({ t: 'pause', on: !v.paused })}><Icon n={v.paused ? 'go' : 'pause'} /></button>}<SoundButton /><button className="round" aria-label={t.players} onClick={() => setSheet('players')}><Icon n="people" />{v.stop.length > 0 && !v.stop.includes(me.id) && !me.out && <i className="dot" />}</button></header>
     <div className="chips" ref={strip}>{v.players.map((p, i) => <button key={p.id} style={{ '--own': COLORS[p.color] } as React.CSSProperties} className={(i === v.turn ? 'now ' : '') + (p.out ? 'gone' : '')} onClick={() => setSheet('players')}><Figure c={p.color} /><span><i>{p.name}</i><VoiceMark live={live} id={p.id} />{p.out ? <b>{t.out}</b> : <Cash n={p.cash} />}</span></button>)}</div>
     <BoardView v={v} scene={scene} lang={lang} pick={setStop} name={(q) => squareName(v.world, q, t, lang, true)} speaking={(id) => !!live.voices[id]?.speaking && !live.voice?.muted.has(id)}>{shown || look.pic ? <Print n={shown || look.pic} at={shown ? undefined : look.at} cls="view" /> : <Wheel at={turn.current.at} turns={turn.current.turns} won={!!prize}>{prize && t.WT[prize.k] && <p className="prize" key={prize.n} role="status">{prizeText(v, prize, t, lang)}</p>}</Wheel>}{middle}<div className="do" inert={sent === v && !scene}>{controls}</div><div className="news" aria-live="polite">{news.map((l) => <p key={l.n}>{said(v, l, t, lang)}</p>)}</div></BoardView>
-    <nav className="tools"><button disabled={me.out || !!a || !!v.paused} onClick={() => setSheet('trade')}><Icon n="trade" />{t.trade}</button><button disabled={me.out} onClick={() => setSheet('mine')}><Icon n="home" />{t.build}</button><button onClick={() => setSheet('chat')}><Icon n="chat" />{t.chat}{last > seen && <i className="dot" />}</button><button onClick={() => setSheet('talk')}><Icon n={live.voice?.on && live.voice.mic ? 'mic' : 'call'} />{t.voice}</button></nav>
+    <nav className="tools"><button disabled={me.out || !!a || !!v.paused} onClick={() => setSheet('trade')}><Icon n="trade" />{t.trade}</button><button disabled={me.out} onClick={() => setSheet('mine')}><Icon n="home" />{t.build}</button><button onClick={() => setSheet('chat')}><Icon n="chat" />{t.chat}{last > seen && <i className="dot" />}</button><button onClick={() => setSheet('talk')}><Icon n={live.voice?.on && live.voice.mic ? 'mic' : 'micOff'} />{t.voice}</button></nav>
     {mine && !scene && !v.paused && v.phase === 'offer' && hidden !== v.rolled && <Landing v={v} me={me} skew={live.skew} act={act} hide={() => setHidden(v.rolled)} />}
     {offer && !a && !scene && !v.paused && <Offer v={v} me={me} x={offer} act={act} />}
     {sheet === 'chat' && <Chat live={live} send={send} close={() => setSheet('')} />}{sheet === 'trade' && <TradeSheet v={v} me={me} send={act} close={() => setSheet('')} />}{sheet === 'mine' && <Estate v={v} me={me} send={act} pick={setStop} close={() => setSheet('')} />}
@@ -231,14 +231,14 @@ function Room({ code, exit }: { code: string; exit: (why: string) => void }) {
   (window as any).karvon = live; // read by the browser test
   return <>{live.s && 'kind' in live.s ? <Suspense fallback={<Splash />}><PartyRoom live={live} send={send} home={() => exit('')} /></Suspense> : live.s ? live.s.status === 'lobby' ? <Lobby live={live} send={send} /> : <Game live={live} send={send} home={() => exit('')} /> : <Splash />}{(!live.online || live.error) && <p className="toast" role="status">{live.online ? t.E[live.error] ?? t.E.oops : t.E.lost}</p>}</>;
 }
-const Splash = () => <main className="splash"><h1>Karvon</h1></main>;
+const Splash = () => <main className="splash"><h1>Sky Games</h1></main>;
 /** What the server said last time, so that the next start shows the game at once. */
 const known = (): Me | null => { try { const m = JSON.parse(localStorage.getItem('karvon-me') ?? 'null'); return m?.lang ? m : null; } catch { return null; } };
 function App() {
   const [me, setMe] = useState<Me | null>(known), [err, setErr] = useState(''), [code, setCode] = useState(/^[A-Z2-9]{6}$/.test(startRoom) ? startRoom : ''), [note, setNote] = useState(''), [game, setGame] = useState<Game | null>(null);
   useEffect(() => { const ask = (n: number) => void api<Me>('me').then(setMe).catch((e) => { if (e.message === 'auth' || !me) setErr(e.message); else if (n < 3) setTimeout(() => ask(n + 1), 3000); }); ask(0); }, []);
   useEffect(() => { if (me) { document.documentElement.lang = me.lang ?? 'en'; try { localStorage.setItem('karvon-me', JSON.stringify(me)); } catch { /* private window */ } } }, [me]);
-  if (err) return <main className="done"><h1>Karvon</h1>{(['uz', 'ru', 'en'] as Lang[]).map((l) => <p key={l} lang={l}>{texts[l].E[err] ?? texts[l].E.oops}</p>)}</main>;
+  if (err) return <main className="done"><h1>Sky Games</h1>{(['uz', 'ru', 'en'] as Lang[]).map((l) => <p key={l} lang={l}>{texts[l].E[err] ?? texts[l].E.oops}</p>)}</main>;
   if (!me) return <Splash />;
   const setLang = (lang: Lang) => { setMe({ ...me, lang }); document.documentElement.lang = lang; void api('me', { lang }).catch(() => {}); };
   if (!me.lang) return <Languages pick={setLang} />;

@@ -1,14 +1,14 @@
-# Karvon
+# Sky Games
 
-![Bronze figures on coloured bases while a light passes over them](docs/screenshots/invite.webp)
+![Playing cards fly past the moon above the characters of the five games](docs/screenshots/invite.webp)
 
 Five multiplayer games for friends, inside Telegram: **Monopoly** on five boards of our own, **Mafia**, **Bunker**, **Durak** and **Burkozyol**.
 
 **Play:** [@sky_corp_bot](https://t.me/sky_corp_bot)
 
-| Mafia: a ballot is opened | Mafia: what the night left | Mafia: the last words |
+| Mafia: voting with chips | Mafia: night on the train | Mafia: the table has decided |
 |---|---|---|
-| ![A painted man behind the table, the ballot with a name in front of him](docs/screenshots/mafia-vote.webp) | ![A film still of the night with a line of text](docs/screenshots/mafia-night.webp) | ![The condemned player alone in the light](docs/screenshots/mafia-words.webp) |
+| ![Chips with faces fly over the table to the suspects](docs/screenshots/mafia-vote.webp) | ![A film still of the night with a line of text](docs/screenshots/mafia-night.webp) | ![The accused player alone in the light with the chips in front](docs/screenshots/mafia-words.webp) |
 
 | Bunker | Durak | Burkozyol |
 |---|---|---|
@@ -36,10 +36,10 @@ Five multiplayer games for friends, inside Telegram: **Monopoly** on five boards
 
 | Game | Players | In short |
 |---|---|---|
-| Mafia | 5–15 | Secret roles, played like a film. Everybody sits at one table and every phone's camera flies to whoever speaks, accuses or votes. Each death has its own scene, and the end credits replay the vote that decided the game. |
+| Mafia | 5–15 | Secret roles, played like a film. Everybody sits at one table and the camera flies to whoever speaks or accuses. A vote is one tap: your chip, with your face on it, flies to the player you suspect, and you may change your mind twice. Play in the city, on a night train, on a ship or in old Bukhara. A sheriff with one bullet and a lover who protects join bigger games, a narrator leads the night in three languages, and the last vote can be sent to a chat as a short film. |
 | Bunker | 4–16 | A disaster, and a shelter with room for half. Open a card each round and explain why you should go in. In round 3 the radio adds one more need, and a diary tells how the year went. |
 | Durak | 2–6 | 36 cards, beat or take. Throw cards with a swipe; hints are off unless you ask. Passing the attack on is a switch. |
-| Burkozyol | 2–4 | Four cards each, bura, molodka, Moscow and four ends. Twelve penalty points lose. |
+| Burkozyol | 2–4 | Four cards each, played with a swipe; bura, molodka, Moscow and four ends. Twelve penalty points lose. |
 
 Each game has its own painted characters, computer players, chat and voice. At night in Mafia the town can't talk, and the dead only hear each other. Secrets never leave the server: every phone gets only what its player may see.
 
@@ -47,14 +47,14 @@ Each game has its own painted characters, computer players, chat and voice. At n
 
 - **Classic rules:** colour sets, houses and hotels, mortgages, auctions, jail, Chance and Treasure cards, and bankruptcy
 - **Play with anyone:** invite friends with a moving card and a button, join an open room, or add computer players
-- **Live text chat and voice**, with a small speaker icon next to whoever is talking
+- **Live text chat and voice**, with one microphone button at the top of every table and a small speaker icon next to whoever is talking
 - **Trading** of streets and money, with both sides next to each other
 - **No round limit:** play until one player is left, or end early when everybody agrees
 - **House rules:** the host can switch double rent, vacation cash, auctions, even building and "no rent for an owner in jail" and fast animations on or off
 - **One minute per move**, and the host can pause the game
 - **A leaderboard** and turn notifications from the bot
 - **Three languages:** English, Russian and Uzbek
-- **Sounds and step-by-step moves**, so everybody can follow the game
+- **Smooth moves:** every card glides from where it really was, and every step can be followed
 - **16 bronze figures** to choose from, each with a colour that is easy to tell apart
 
 ## Boards
@@ -122,4 +122,4 @@ Voice may fail on some mobile networks without a relay. To add one, set the `TUR
 
 ## Credits
 
-The engravings and photographs come from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access) Open Access collection (CC0), [Wikimedia Commons](https://commons.wikimedia.org) and [Openverse](https://openverse.org) (public domain or CC0). Each one is listed with its source in [`credits.json`](src/app/pics/credits.json). The bronze figures, the painted rooms and characters of the party games, the court cards, the frame of the lucky wheel and three Death Valley drawings were made for this game with AI.
+The engravings and photographs come from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access) Open Access collection (CC0), [Wikimedia Commons](https://commons.wikimedia.org) and [Openverse](https://openverse.org) (public domain or CC0). The Uzbek narrator may not be used commercially. Each one is listed with its source in [`credits.json`](src/app/pics/credits.json). The bronze figures, the painted rooms and characters of the party games, the court cards, the frame of the lucky wheel and three Death Valley drawings were made for this game with AI.

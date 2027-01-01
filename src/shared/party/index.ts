@@ -1,7 +1,7 @@
 import type { Rng } from '../engine';
 import { bunker } from './bunker';
 import { burkozel } from './burkozel';
-import { auto, CAST, fail, LIMIT, note, OPTS, seatOf, type Game, type Kind, type Move, type Party, type Seat } from './core';
+import { auto, CAST, fail, LIMIT, note, OPTS, PLACES, seatOf, type Game, type Kind, type Move, type Party, type Seat } from './core';
 import { addersOnly, durak } from './durak';
 import { mafia } from './mafia';
 export * from './core';
@@ -26,7 +26,7 @@ export function actParty(s: Party, id: string, m: Move, now: number, r: Rng): vo
     if (m.t === 'figure') { if (!Number.isInteger(m.c) || m.c < 0 || m.c >= CAST[s.kind]) fail(); const q = s.players.find((p) => p.color === m.c); if (q && q !== me && !q.bot) fail('figure'); if (q) q.color = me.color; me.color = m.c; return; }
     host(); if (m.t === 'addBot') { if (s.players.length >= LIMIT[s.kind][1]) fail('full'); const free = BOTS.filter((n) => !s.players.some((p) => p.name === n)); sit(s, free[Math.floor(r() * free.length)] ?? 'Bot', true); return; }
     if (m.t === 'kick') { if (m.id === id) fail(); seatOf(s, m.id); s.players = s.players.filter((p) => p.id !== m.id); return; }
-    if (m.t === 'set') { if (m.opts) s.opts = asOpts(s.kind, m.opts, s.opts); if (typeof m.open === 'boolean') s.open = m.open; return; }
+    if (m.t === 'set') { if (m.opts) s.opts = asOpts(s.kind, m.opts, s.opts); if (typeof m.open === 'boolean') s.open = m.open; if (s.kind === 'mafia' && PLACES.includes(m.place)) s.place = m.place; return; }
     if (m.t === 'start') { if (s.players.length < LIMIT[s.kind][0]) fail('few'); s.status = 'play'; note(s, 'start'); GAMES[s.kind].start(s, now, r); return; }
     fail();
   }

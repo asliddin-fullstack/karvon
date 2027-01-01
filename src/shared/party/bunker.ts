@@ -44,7 +44,7 @@ function count(s: S, now: number, r: () => number) {
   const d = s.d, n = new Map<string, number>(); for (const [k, v] of Object.entries(d.votes)) if (v) n.set(v, (n.get(v) ?? 0) + (d.double.includes(k) ? 2 : 1)); const most = Math.max(0, ...n.values());
   let l = [...n].filter((x) => x[1] === most).map((x) => x[0]).filter((id) => !d.shield.includes(id)); if (!l.length) l = alive(s).filter((p) => !d.shield.includes(p.id)).map((p) => p.id); if (!l.length) l = alive(s).map((p) => p.id);
   if (l.length > 1 && !d.among.length) { note(s, 'again'); return vote(s, now, l); } // one more vote between these, then a lot decides
-  const id = l.length > 1 ? pick(l, r) : l[0]; seatOf(s, id).out = true; d.fell = id; d.left--; note(s, 'exile', { p: id }); s.phase = 'verdict'; clock(s, now, 9500);
+  const id = l.length > 1 ? pick(l, r) : l[0]; seatOf(s, id).out = true; d.fell = id; d.left--; note(s, 'exile', { p: id }); s.phase = 'verdict'; clock(s, now, 7400);
 }
 const able = (d: Bunker, x: Special, q?: Seat) => !['swaphealth', 'swapbag', 'look'].includes(x) || (!!q && !q.out);
 export const bunker: Game = {

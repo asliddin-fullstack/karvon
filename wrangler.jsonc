@@ -1,4 +1,4 @@
-// Karvon: Telegram Mini App. Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET.
+// Sky Games: Telegram Mini App. Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET.
 {
   "name": "karvon-game",
   "main": "src/worker/index.ts",

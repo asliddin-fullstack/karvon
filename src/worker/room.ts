@@ -34,6 +34,9 @@ export class Room extends DurableObject<Env> {
     return true;
   }
 
+  /** Which game is played here; for the bot's welcome card. */
+  async game(): Promise<string | null> { return this.s ? (isParty(this.s) ? this.s.kind : this.s.world) : null; }
+
   async fetch(req: Request): Promise<Response> {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
     if (this.ctx.getWebSockets().length >= 60) return new Response('busy', { status: 503 });

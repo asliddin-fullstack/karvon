@@ -1,7 +1,7 @@
 /** Telegram's own script loads in the background, so that a slow telegram.org can't hold the game back. */
 export let tg: any = null;
 const q = new URLSearchParams(location.search), w = window as any, hash = new URLSearchParams(location.hash.slice(1));
-const met = () => { tg = w.Telegram?.WebApp; try { tg?.ready?.(); tg?.expand?.(); tg?.disableVerticalSwipes?.(); tg?.setHeaderColor?.('#241219'); } catch { /* old Telegram */ } };
+const met = () => { tg = w.Telegram?.WebApp; try { tg?.ready?.(); tg?.expand?.(); tg?.disableVerticalSwipes?.(); tg?.setHeaderColor?.('#100c18'); } catch { /* old Telegram */ } };
 if (w.Telegram) met(); else w.tgLoaded = met;
 /** Signed proof of who the player is, read from the address by index.html. On a local dev server, ?dev=7 signs in as made-up player 7. */
 export const init: string = w.__init || (location.hostname === 'localhost' ? `dev:${q.get('dev') ?? 1}` : '');

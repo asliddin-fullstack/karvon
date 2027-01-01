@@ -12,6 +12,22 @@ export function wake() {
   }
   return ctx;
 }
+/** A second way out of the engine, for the film recorder. */
+export function ear() { try { const c = audio(), d = c.createMediaStreamDestination(); out!.connect(d); return { stream: d.stream, off: () => { try { out!.disconnect(d); } catch { /* gone */ } } }; } catch { return null; } }
+// ---- the narrator: a deep voice that leads the town through the night ----
+const LINES = import.meta.glob<string>('./voice/*/*.mp3', { eager: true, query: '?url', import: 'default' }), VOICE = 'karvon-narrator', bufs = new Map<string, Promise<AudioBuffer | null>>();
+let speaks = (() => { try { return localStorage.getItem(VOICE) !== 'off'; } catch { return true; } })(), now: AudioBufferSourceNode | null = null, chain = 0, free = 0;
+export const narratorOn = () => speaks;
+export function setNarrator(x: boolean) { speaks = x; try { localStorage.setItem(VOICE, x ? 'on' : 'off'); } catch { /* private window */ } if (!x) hush(); }
+const line = (lang: string, k: string) => { const u = LINES[`./voice/${lang}/${k}.mp3`], id = lang + k; if (!u) return Promise.resolve(null); let p = bufs.get(id); if (!p) { p = fetch(u).then((r) => r.arrayBuffer()).then((b) => wake().decodeAudioData(b)).catch(() => { bufs.delete(id); return null; }); bufs.set(id, p); } return p; };
+/** Loads the voice while people still read their roles. */
+export const rehearse = async (lang: string) => { if (!on || !speaks) return; for (const u of Object.keys(LINES)) if (u.includes(`/${lang}/`)) await line(lang, u.split('/').pop()!.slice(0, -4)); };
+export function hush() { chain++; free = 0; try { now?.stop(); } catch { /* has ended */ } now = null; }
+/** Says one line, after the one that is being said. */
+export async function tell(lang: string, k: string) {
+  if (!speaks || !on || document.hidden) return; const id = chain, b = await line(lang, k); if (!b || id !== chain || !on || document.hidden || audio().state !== 'running') return; const c = audio(), t = Math.max(c.currentTime + 0.03, free); if (t > c.currentTime + 5) return;
+  const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = 1.5; s.connect(g).connect(out!); s.start(t); free = t + b.duration - 0.45; now = s;
+}
 /** One audio engine for sounds and voice. Phones only let it start after a touch. */
 export function audio(): AudioContext {
   const ctx = wake();
@@ -66,7 +82,8 @@ const F = {
   whoosh: () => puff(300, 0, 0.75, 0.5, 0.8, 1500), paper: () => puff(900, 0, 0.8, 0.4, 0.8, 2600), hit: () => { boom(48, 0.95, 0.8); puff(2000, 0, 0.1, 0.35, 0.8, 300); }, thud: () => boom(62, 0.4, 0.4),
   heart: () => { boom(46, 0.8, 0.26); boom(40, 0.55, 0.24, 0.19); }, off: () => { puff(1900, 0, 0.05, 0.6); boom(50, 0.7, 1); puff(1800, 0, 0.5, 0.25, 0.8, 200); }, night: () => drone([41, 61.7], 8, 0.12), open: () => drone([55, 82.4, 110], 6, 0.1),
   match: () => { puff(4200, 0, 0.12, 0.6, 0.7, 2600); puff(1500, 0.1, 0.9, 0.25, 0.6, 700); }, lamp: () => { knock(0, 900, 0.25); ring(0.04, 1900, 0.05, 0.15); }, good: () => { ring(0, 523, 0.12, 0.9); ring(0.16, 784, 0.14, 1.2); }, wrong: () => { drone([58, 61.5], 2.2, 0.2); boom(44, 0.8, 1); },
-  rain: () => wash(2600, 9, 0.16), wind: () => wash(420, 9, 0.35), thunder: () => { puff(160, 0, 2.2, 0.9, 0.5, 60); boom(42, 0.7, 2); }, glass: () => { puff(5200, 0, 0.1, 0.7, 0.6); for (let i = 0; i < 9; i++) ring(0.03 + Math.random() * 0.5, 2200 + Math.random() * 3600, 0.07, 0.25); }, siren: () => { for (let i = 0; i < 3; i++) { note(560, i * 0.9, 0.46, 0.1, 'triangle', 880); note(880, i * 0.9 + 0.45, 0.46, 0.1, 'triangle', 560); } },
+  chip: () => { knock(0, 520, 0.4); ring(0.012, 2300, 0.05, 0.1); puff(2600, 0, 0.03, 0.3); }, rails: () => { wash(190, 9, 0.5); for (let i = 0; i < 7; i++) for (const d of [0, 0.17]) { knock(0.3 + i * 1.25 + d, 88, 0.34); puff(1500, 0.3 + i * 1.25 + d, 0.05, 0.12); } }, whistle: () => { for (const f of [466, 554, 698]) { note(f * 0.97, 0.6, 1.5, 0.045, 'triangle', f); } }, waves: () => { wash(360, 9, 0.5); wash(1500, 6, 0.12); note(74, 2.2, 1.1, 0.07, 'sawtooth', 62); }, horn: () => { note(98, 0.5, 2.6, 0.24, 'sawtooth', 96); note(147, 0.5, 2.6, 0.12, 'triangle', 146); }, crickets: () => { wash(300, 9, 0.1); for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) note(4300 + (i % 2) * 260, i * 0.95 + j * 0.06, 0.035, 0.03, 'triangle'); },
+  rain: () => { wash(5200, 9, 0.07); wash(1700, 9, 0.11); for (let i = 0; i < 40; i++) puff(2400 + Math.random() * 4200, Math.random() * 8.5, 0.016, 0.05 + Math.random() * 0.09, 3); }, wind: () => wash(420, 9, 0.35), thunder: () => { puff(160, 0, 2.2, 0.9, 0.5, 60); boom(42, 0.7, 2); }, glass: () => { puff(5200, 0, 0.1, 0.7, 0.6); for (let i = 0; i < 9; i++) ring(0.03 + Math.random() * 0.5, 2200 + Math.random() * 3600, 0.07, 0.25); }, siren: () => { for (let i = 0; i < 3; i++) { note(560, i * 0.9, 0.46, 0.1, 'triangle', 880); note(880, i * 0.9 + 0.45, 0.46, 0.1, 'triangle', 560); } },
   slam: () => { boom(38, 1, 1.5); puff(260, 0, 0.7, 0.9, 0.6, 70); ring(0.02, 147, 0.25, 1.6); }, gears: () => { for (let i = 0; i < 9; i++) { puff(420, i * 0.24, 0.1, 0.35, 2); knock(i * 0.24, 110, 0.2); } }, steps: () => { for (let i = 0; i < 5; i++) { knock(i * 0.52, 120, 0.3); } }, clock: () => { for (let i = 0; i < 6; i++) knock(i, i % 2 ? 1500 : 1900, 0.1); },
   radio: () => { puff(1800, 0, 1.4, 0.3, 0.5, 3000); for (const t of [0.9, 1.1, 1.3, 1.7]) note(1150, t, 0.12, 0.08, 'square'); }, keys: () => { for (let i = 0; i < 22; i++) puff(2600 + Math.random() * 900, i * 0.085, 0.018, 0.3); }, slap: () => { puff(700, 0, 0.08, 0.9, 0.7, 250); boom(75, 0.9, 0.35); },
 };
@@ -78,4 +95,4 @@ export function play(k: Sound) { if (ready()) S[k](); }
 /** A tap for every square, exactly in step with the figure. */
 export function steps(n: number, ms: number) { if (ready()) for (let i = 1; i <= n; i++) knock((i * ms) / 1000 - 0.03, 175 + (i % 2) * 22 + (i === n ? 30 : 0), i === n ? 0.6 : 0.38); }
 /** The lucky wheel: fast clicks that slow down. */
-export function ticks(f = 1) { if (ready()) for (let i = 0; i < 46; i++) puff(2400, 3.5 * f * (1 - (1 - i / 46) ** 0.38), 0.02, 0.32); }
+export function ticks(f = 1) { if (ready()) for (let i = 0; i < 46; i++) puff(2400, 2.85 * f * (1 - (1 - i / 46) ** 0.38), 0.02, 0.32); }

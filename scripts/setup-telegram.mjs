@@ -14,7 +14,7 @@ async function call(method, body = {}) {
 
 await call('setWebhook', { url: `${origin}/telegram/webhook`, secret_token: vars.TELEGRAM_WEBHOOK_SECRET, allowed_updates: ['message'] });
 await Promise.all([
-  call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Karvon', web_app: { url: `${origin}/` } } }),
+  call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Sky Games', web_app: { url: `${origin}/` } } }),
   call('setMyCommands', { commands: [{ command: 'start', description: 'Open the game' }] }),
   call('setMyCommands', { language_code: 'ru', commands: [{ command: 'start', description: 'Открыть игру' }] }),
   call('setMyCommands', { language_code: 'uz', commands: [{ command: 'start', description: 'Oʻyinni ochish' }] }),

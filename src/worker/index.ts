@@ -5,7 +5,7 @@ import { gameName } from '../shared/party/names';
 import { whoIs } from './auth';
 import type { Env } from './env';
 import type { Room } from './room';
-import { asLang, CODE, inviteCard, onUpdate, roomLink, telegram } from './telegram';
+import { asLang, CODE, inviteCard, BOT_TEXT, onUpdate, roomLink, sendFilm, telegram } from './telegram';
 export { Room } from './room';
 
 const json = (x: unknown, status = 200) => Response.json(x, { status, headers: { 'cache-control': 'no-store' } });
@@ -13,6 +13,7 @@ const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 letters, so no bias
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => LETTERS[b % 32]).join('');
 const room = (env: Env, code: string) => env.ROOM.get(env.ROOM.idFromName(code)) as unknown as DurableObjectStub<Room>;
 let botName = '';
+const FILM_MAX = 16_000_000;
 
 async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const ws = /^\/api\/ws\/(\w+)$/.exec(url.pathname);
@@ -20,6 +21,12 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
 
   const u = await whoIs(req.headers.get('x-init-data') ?? '', env);
   if (!u) return json({ e: 'auth' }, 401);
+  if (url.pathname === '/api/film' && req.method === 'POST') { // the film of a vote comes as it is, not as JSON
+    const type = (req.headers.get('content-type') ?? '').split(';')[0]; if (!['video/mp4', 'video/webm'].includes(type)) return json({ e: 'oops' }, 415); if (Number(req.headers.get('content-length') ?? 0) > FILM_MAX) return json({ e: 'big' }, 413);
+    const data = await req.arrayBuffer(); if (data.byteLength > FILM_MAX || data.byteLength < 1000) return json({ e: 'big' }, 413); if (!env.TELEGRAM_BOT_TOKEN || env.DEV_FAKE_USER) return json({ id: null });
+    const lang = asLang(url.searchParams.get('lang')), text = (url.searchParams.get('text') ?? 'Sky Games').slice(0, 300), bot = env.BOT_NAME ?? botName;
+    try { return json({ id: await sendFilm(env.TELEGRAM_BOT_TOKEN, u.userId, new Blob([data], { type }), text, BOT_TEXT[lang].play, `https://t.me/${bot}`) }); } catch (e) { const m = (e as Error).message; console.warn('film', m); return json({ e: m === 'write' ? 'write' : 'oops' }, m === 'write' ? 403 : 502); }
+  }
   const body = req.method === 'POST' ? ((await req.json().catch(() => null)) as any) ?? {} : {};
   switch (`${req.method} ${url.pathname}`) {
     case 'GET /api/me': {
@@ -72,7 +79,7 @@ export default {
       if (!env.TELEGRAM_WEBHOOK_SECRET || req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== env.TELEGRAM_WEBHOOK_SECRET) return new Response('unauthorized', { status: 401 });
       const u = await req.json().catch(() => null);
       const langOf = async (id: number) => (await env.DB.prepare('SELECT lang FROM users WHERE id = ?').bind(id).first<{ lang: string | null }>())?.lang ?? null;
-      ctx.waitUntil(onUpdate(u, env.TELEGRAM_BOT_TOKEN, url.origin, langOf).catch((e) => console.error('webhook', String(e))));
+      ctx.waitUntil(onUpdate(u, env.TELEGRAM_BOT_TOKEN, url.origin, langOf, (code) => room(env, code).game()).catch((e) => console.error('webhook', String(e))));
       return new Response('ok');
     }
     if (url.pathname.startsWith('/api/')) return api(req, env, url).catch((e) => { console.error('api', e); return json({ e: 'oops' }, 500); });
