@@ -10,15 +10,16 @@ export interface Live { s: View | null; me: string; skew: number; lines: Line[];
 export function useRoom(code: string) {
   const [v, set] = useState<Live>({ s: null, me: '', skew: 0, lines: [], bubbles: [], voices: {}, voice: null, online: false, error: '', closed: '' });
   const ws = useRef<WebSocket | null>(null), voice = useRef<Voice | null>(null);
-  const send = useCallback((m: Action | object) => { if (ws.current?.readyState === 1) ws.current.send(JSON.stringify(m)); }, []);
+  const send = useCallback((m: Action | object) => { if (ws.current?.readyState === 1) ws.current.send(m instanceof Uint8Array ? m as Uint8Array<ArrayBuffer> : JSON.stringify(m)); }, []);
   useEffect(() => {
     let stop = false, tries = 0, timer = 0, n = 0;
     const patch = (p: Partial<Live> | ((v: Live) => Partial<Live>)) => set((o) => ({ ...o, ...(typeof p === 'function' ? p(o) : p) }));
     const end = (closed: string) => { stop = true; voice.current?.leave(); patch({ closed }); };
     const connect = () => {
-      const w = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/ws/${code}`); ws.current = w;
+      const w = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/ws/${code}`); ws.current = w; w.binaryType = 'arraybuffer';
       w.onopen = () => w.send(JSON.stringify({ t: 'hello', init }));
       w.onmessage = (e) => {
+        if (typeof e.data !== 'string') return voice.current?.packet(e.data);
         const m = JSON.parse(e.data);
         if (m.t === 'state') {
           if (!voice.current) voice.current = new Voice(m.me, send, () => patch({}));

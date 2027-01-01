@@ -24,6 +24,7 @@ A multiplayer property board game that runs inside Telegram. Buy streets, build 
 - **Trading** of streets and money between players
 - **Quick or long games**, a leaderboard and turn notifications from the bot
 - **Three languages:** English, Russian and Uzbek
+- **Sounds and step-by-step moves**, so everybody can follow the game
 - **15 figures** to choose from, all real museum pieces
 
 ## Boards

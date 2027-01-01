@@ -1,1 +1,1 @@
-export interface Env { DB: D1Database; ASSETS: Fetcher; ROOM: DurableObjectNamespace; TELEGRAM_BOT_TOKEN: string; TELEGRAM_WEBHOOK_SECRET: string; DEV_FAKE_USER?: string; TURN_KEY_ID?: string; TURN_KEY_TOKEN?: string }
+export interface Env { DB: D1Database; ASSETS: Fetcher; ROOM: DurableObjectNamespace; TELEGRAM_BOT_TOKEN: string; TELEGRAM_WEBHOOK_SECRET: string; DEV_FAKE_USER?: string; BOT_NAME?: string; TURN_KEY_ID?: string; TURN_KEY_TOKEN?: string }

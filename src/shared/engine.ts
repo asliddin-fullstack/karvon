@@ -1,4 +1,5 @@
 import { board, canOwn, houseCost, MAX_PLAYERS, rentTable, WORLDS, type World } from './boards';
+import { showMs, type Move } from './pace';
 
 /** jail: 0 when free, otherwise 1 to 3, the try that comes next. cards: "leave jail free" cards. */
 export interface Player { id: string; uid?: number; name: string; bot: boolean; color: number; cash: number; pos: number; out: boolean; jail: number; cards: number; away: boolean; misses: number; place: number }
@@ -17,6 +18,8 @@ export interface State {
   card: { k: string; v: number; p: string; n: number } | null;
   trades: Trade[]; log: LogItem[]; logN: number; doubles: number; again: boolean;
   wonders: number[]; jackpot: number; mine: { pot: number; digs: number } | null; spun: { k: string; n: number } | null;
+  /** The last moves of the figures, so that screens can show them one by one. */
+  moves: Move[]; moveN: number;
 }
 export type Action =
   | { t: 'addBot' } | { t: 'kick'; id: string } | { t: 'set'; world?: World; mode?: 'quick' | 'long'; open?: boolean } | { t: 'start' } | { t: 'figure'; c: number }
@@ -35,7 +38,7 @@ const BOTS = ['Sarbon', 'Vega', 'Zarina', 'Orion', 'Barlos', 'Lyra', 'Navroʻz',
 export const newState = (code: string, o: Partial<Pick<State, 'world' | 'mode' | 'open'>>): State => ({
   code, game: '', host: '', world: o.world ?? 'classic', mode: o.mode ?? 'quick', open: o.open ?? false,
   status: 'lobby', players: [], next: 1, turn: 0, turnNo: 0, round: 1, rounds: 0, phase: 'roll', dice: [1, 1], rolled: 0, deadline: 0, owned: {}, auction: null, debt: null, card: null,
-  trades: [], log: [], logN: 0, doubles: 0, again: false, wonders: [], jackpot: JACKPOT, mine: null, spun: null,
+  trades: [], log: [], logN: 0, doubles: 0, again: false, wonders: [], jackpot: JACKPOT, mine: null, spun: null, moves: [], moveN: 0,
 });
 const log = (s: State, k: string, x: Omit<LogItem, 'n' | 'k'> = {}) => { s.log.push({ n: ++s.logN, k, ...x }); if (s.log.length > 40) s.log.shift(); };
 export const current = (s: State) => s.players[s.turn];
@@ -115,7 +118,7 @@ function start(s: State, now: number, r: Rng) {
 const TIME: Record<Phase, number> = { roll: 25, offer: 25, auction: 10, debt: 45, fly: 15, spin: 15, mine: 15, end: 20 };
 function setPhase(s: State, ph: Phase, now: number) {
   s.phase = ph;
-  s.deadline = now + (auto(current(s)) ? (ph === 'end' ? 1900 : 1300) : TIME[ph] * 1000 * (s.mode === 'long' ? 2 : 1));
+  s.deadline = now + (auto(current(s)) ? (ph === 'end' ? 1200 : ph === 'roll' ? 500 : 1500) : TIME[ph] * 1000 * (s.mode === 'long' ? 2 : 1));
 }
 /** After everything on a square is settled: doubles give another throw, otherwise the turn can end. */
 function settled(s: State, now: number) {
@@ -182,11 +185,13 @@ function knockOut(s: State, p: Player, to: string | null = null) {
 }
 
 // ---- moving ----
-function toJail(s: State, p: Player) { p.pos = board(s.world).jail; p.jail = 1; s.again = false; log(s, 'jailed', { p: p.id }); }
-function walk(s: State, p: Player, steps: number) {
-  const n = board(s.world).squares.length, to = p.pos + steps;
+type Card = Move['card'];
+function note(s: State, p: Player, from: number, how: Move['how'], n: number, card: Card) { s.moves = [...s.moves, { id: ++s.moveN, p: p.id, from, to: p.pos, how, n, card }].slice(-6); }
+function toJail(s: State, p: Player, card: Card = null) { const from = p.pos; p.pos = board(s.world).jail; note(s, p, from, 'jump', 0, card); p.jail = 1; s.again = false; log(s, 'jailed', { p: p.id }); }
+function walk(s: State, p: Player, steps: number, card: Card = null) {
+  const n = board(s.world).squares.length, from = p.pos, to = from + steps;
   if (to >= n) { p.cash += SALARY; log(s, 'salary', { p: p.id, v: SALARY }); }
-  p.pos = (to + n) % n;
+  p.pos = (to + n) % n; note(s, p, from, 'walk', steps, card);
 }
 const ahead = (s: State, from: number, ok: (i: number) => boolean) => { const n = board(s.world).squares.length; for (let k = 1; k <= n; k++) if (ok((from + k) % n)) return k; return 0; };
 
@@ -201,11 +206,11 @@ function draw(s: State, kind: 'chance' | 'treasure', now: number, r: Rng, depth:
   const built = (house: number) => stopsOf(s, p.id).reduce((a, i) => a + (s.owned[i].level === HOTEL ? house * 4 : s.owned[i].level * house), 0);
   const sum = k === 'repair' || k === 'street' ? built(v) : v;
   log(s, 'c_' + k, { p: p.id, v: sum }); s.card = { k, v: sum, p: p.id, n: s.logN };
-  const go = (steps: number) => { walk(s, p, steps); return land(s, now, r, depth + 1); };
+  const go = (steps: number) => { walk(s, p, steps, { k, v: sum }); return land(s, now, r, depth + 1); };
   switch (k) {
     case 'start': return go(n - p.pos);
-    case 'jail': toJail(s, p); return settled(s, now);
-    case 'back': p.pos = (p.pos - v + n) % n; return land(s, now, r, depth + 1);
+    case 'jail': toJail(s, p, { k, v: 0 }); return settled(s, now);
+    case 'back': p.pos = (p.pos - v + n) % n; note(s, p, (p.pos + v) % n, 'back', v, { k, v }); return land(s, now, r, depth + 1);
     case 'airport': return go(ahead(s, p.pos, (i) => sq(s, i).kind === 'air'));
     case 'top': return go(ahead(s, p.pos, (i) => i === board(s.world).groups.at(-1)!.at(-1)));
     case 'first': return go(ahead(s, p.pos, (i) => i === board(s.world).groups[3][0]));
@@ -262,8 +267,13 @@ function checkTrade(s: State, t: Omit<Trade, 'id' | 'until'>) {
   if (!t.give.length && !t.get.length) fail('trade');
 }
 
-/** Applies one player's action. Throws RuleError when it isn't allowed. */
+/** Applies one player's action. Throws RuleError when it isn't allowed. The clock then waits while everybody watches the dice and the figures. */
 export function act(s: State, id: string, a: Action, now: number, r: Rng): void {
+  const { rolled, moveN } = s, spun = s.spun?.n;
+  perform(s, id, a, now, r);
+  if (s.status === 'play' && !s.auction) s.deadline += showMs(s.moves.filter((m) => m.id > moveN), s.rolled !== rolled, !!s.spun && s.spun.n !== spun);
+}
+function perform(s: State, id: string, a: Action, now: number, r: Rng): void {
   const me = find(s, id);
   if (s.status === 'lobby') {
     if (a.t === 'leave') return leaveLobby(s, id);
@@ -356,7 +366,7 @@ export function act(s: State, id: string, a: Action, now: number, r: Rng): void 
     case 'wonder': need('roll', 'end'); if (!canWonder(s, id, a.g)) fail('phase'); spend(wonderCost(a.g)); s.wonders.push(a.g); log(s, 'wonder', { p: id, v: a.g }); return longer();
     case 'fly': {
       need('fly');
-      if (a.to !== me.pos) { if (!airports(s, id).includes(a.to)) fail('phase'); me.pos = a.to; log(s, 'fly', { p: id, s: a.to }); }
+      if (a.to !== me.pos) { if (!airports(s, id).includes(a.to)) fail('phase'); const from = me.pos; me.pos = a.to; note(s, me, from, 'jump', 0, null); log(s, 'fly', { p: id, s: a.to }); }
       return settled(s, now);
     }
     case 'spin': {

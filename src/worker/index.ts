@@ -20,9 +20,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const body = req.method === 'POST' ? ((await req.json().catch(() => null)) as any) ?? {} : {};
   switch (`${req.method} ${url.pathname}`) {
     case 'GET /api/me': {
+      // the bot's name comes from the settings; asking Telegram for it is slow
+      botName ||= env.BOT_NAME ?? '';
+      const save = env.DB.prepare('INSERT INTO users (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name RETURNING lang, notify').bind(u.userId, u.firstName).first<{ lang: string | null; notify: number }>();
       if (!botName && env.TELEGRAM_BOT_TOKEN && !env.DEV_FAKE_USER) botName = (await telegram<{ username: string }>(env.TELEGRAM_BOT_TOKEN, 'getMe').catch(() => ({ username: '' }))).username;
-      await env.DB.prepare('INSERT INTO users (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name').bind(u.userId, u.firstName).run();
-      const me = await env.DB.prepare('SELECT lang, notify FROM users WHERE id = ?').bind(u.userId).first<{ lang: string | null; notify: number }>();
+      const me = await save;
       return json({ name: u.firstName, lang: me?.lang ?? null, notify: !!me?.notify, bot: botName });
     }
     case 'POST /api/me': {

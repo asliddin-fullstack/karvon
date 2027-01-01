@@ -3,13 +3,16 @@ import { createRoot } from 'react-dom/client';
 import { board, canOwn, houseCost, MAX_PLAYERS, placeOf, rentTable, WONDERS, WORLDS, worldName, type Lang, type Square, type World } from '../shared/boards';
 import { PHRASES, REACTIONS } from '../shared/chat';
 import { AIR_RENT, canBuild, canMortgage, canRaise, canSell, canTrade, canWonder, costAt, FIGURES, fullSet, hasWonder, HOTEL, minBid, mineRisk, mortgageOf, redeemCost, rentAt, stopsOf, taxAt, wonderCost, worth, MAX_DIGS, WHEEL, type LogItem, type State } from '../shared/engine';
-import { api, buzz, startRoom, tg } from './api';
-import { Band, COLORS, Die, Figure, GROUP, LOOK, paper, pic, Print, Rosette, Wheel } from './art';
+import { api, buzz, inBrowser, inTelegram, startRoom, tg } from './api';
+import { Band, COLORS, Dice, Die, Figure, GROUP, LOOK, paper, pic, Print, Rosette, Wheel } from './art';
 import { BoardView, Houses, Sign } from './Board';
 import { fill, texts, type Texts } from './i18n';
+import { play, setSound, soundOn } from './sound';
+import { useStage } from './stage';
 import { useRoom, type Live, type View } from './useRoom';
 import './styles.css';
 
+addEventListener('click', (e) => { if ((e.target as Element).closest?.('button:not(:disabled)')) play('tap'); });
 interface Me { name: string; lang: Lang | null; notify: boolean; bot: string }
 const Ctx = createContext<{ t: Texts; lang: Lang; me: Me }>(null!);
 const use = () => useContext(Ctx);
@@ -59,17 +62,20 @@ function Home({ enter, setLang, setNotify, note }: { enter: (c: string) => void;
       <div className="row two"><button onClick={() => { setSheet('stats'); api('stats').then(setStats).catch(() => {}); }}>{t.leaders}</button><button onClick={() => setSheet('rules')}>{t.rules}</button></div></div>
     {sheet === 'new' && <Sheet title={t.newGame} close={() => setSheet('')}><Notes value={o.world} set={(world) => setO({ ...o, world })} /><Length mode={o.mode} set={(mode) => setO({ ...o, mode })} /><label className="check"><input id="open" type="checkbox" checked={o.open} onChange={(e) => setO({ ...o, open: e.target.checked })} /><span><b>{t.openRoom}</b> {t.openSub}</span></label><div className="stick"><button className="main" disabled={busy} onClick={create}>{fill(t.play, { w: worldName(o.world, lang) })}</button></div></Sheet>}
     {sheet === 'rules' && <Sheet title={t.rules} close={() => setSheet('')}><ul className="rules">{t.R.map((r) => <li key={r}>{r}</li>)}</ul><p className="hint">{t.credits}</p></Sheet>}
-    {sheet === 'settings' && <Sheet title={t.settings} close={() => setSheet('')}><Choice label={t.language} value={lang} set={setLang} options={[['uz', 'Oʻzbekcha', ''], ['ru', 'Русский', ''], ['en', 'English', '']]} /><label className="check"><input id="notify" type="checkbox" checked={me.notify} onChange={(e) => setNotify(e.target.checked)} /><span>{t.notify}</span></label></Sheet>}
+    {sheet === 'settings' && <Sheet title={t.settings} close={() => setSheet('')}><Choice label={t.language} value={lang} set={setLang} options={[['uz', 'Oʻzbekcha', ''], ['ru', 'Русский', ''], ['en', 'English', '']]} /><label className="check"><input id="notify" type="checkbox" checked={me.notify} onChange={(e) => setNotify(e.target.checked)} /><span>{t.notify}</span></label><SoundCheck /></Sheet>}
     {sheet === 'stats' && <Sheet title={t.leaders} close={() => setSheet('')}>{stats && <><p className="mine"><b>{stats.mine.points}</b> {t.points} <b>{stats.mine.wins}</b> {t.wins} <b>{stats.mine.games}</b> {t.games}</p>{stats.top.length ? <ol className="list">{stats.top.map((r: any, i: number) => <li key={i} className={r.me ? 'me' : ''}><b>{i + 1}</b><span className="grow">{r.name}</span><b>{r.points}</b></li>)}</ol> : <p>{t.noLeaders}</p>}<h3>{t.history}</h3><ul className="list">{stats.last.map((r: any) => <li key={r.ended_at}><span className="grow">{worldName(r.world, lang)}, {new Date(r.ended_at).toLocaleDateString(lang)}</span><b>{t.place} {r.place}/{r.players}</b></li>)}</ul></>}</Sheet>}
   </main>;
 }
+
+const SoundCheck = () => { const { t } = use(), [on, set] = useState(soundOn); return <label className="check"><input id="sound" type="checkbox" checked={on} onChange={(e) => { setSound(e.target.checked); set(e.target.checked); }} /><span>{t.sound}</span></label>; };
+const SoundButton = () => { const { t } = use(), [on, set] = useState(soundOn); return <button className="round" aria-label={t.sound} aria-pressed={on} onClick={() => { setSound(!on); set(!on); }}><Icon n={on ? 'speaker' : 'muted'} /></button>; };
 
 type Send = (m: object) => void;
 /** Voice buttons, shown in the lobby and in the game. */
 function VoiceBar({ live }: { live: Live }) {
   const { t } = use(), v = live.voice, [busy, setBusy] = useState(false); if (!v) return null;
   if (!v.on) return <button className="voice" disabled={busy} onClick={async () => { setBusy(true); try { await v.join(); } catch { /* stays off */ } setBusy(false); }}><Icon n="call" />{t.joinVoice}</button>;
-  return <div className="voicebar">{v.canSpeak ? <button className={v.mic ? 'live' : ''} aria-pressed={v.mic} onClick={() => v.setMic(!v.mic)}><Icon n={v.mic ? 'mic' : 'micOff'} />{v.mic ? t.micOn : t.micOff}</button> : <span>{t.listenOnly}</span>}<button onClick={() => v.leave()}>{t.leaveVoice}</button></div>;
+  return <div className="voicebar">{v.canSpeak ? <button className={v.mic ? 'live' : ''} aria-pressed={v.mic} data-hot={v.speaking || undefined} onClick={() => v.setMic(!v.mic)}><Icon n={v.mic ? 'mic' : 'micOff'} />{v.mic ? t.micOn : t.micOff}</button> : <><p role="status">{t.MIC[v.problem || 'asking']}</p>{v.problem !== 'asking' && <button className="live" onClick={() => void v.askMic()}><Icon n="mic" />{t.micTry}</button>}{v.problem !== 'asking' && inTelegram && live.s && <button onClick={() => inBrowser(live.s!.code)}>{t.micBrowser}</button>}</>}<button onClick={() => v.leave()}>{t.leaveVoice}</button></div>;
 }
 const VoiceMark = ({ live, id }: { live: Live; id: string }) => { const { t } = use(), x = live.voices[id]; if (!x) return null; const off = live.voice?.muted.has(id); return <span className={'vmark' + (x.speaking && !off ? ' talk' : '')} role="img" aria-label={x.speaking ? t.speaking : t.voice}><Icon n={off ? 'muted' : x.speaking ? 'speaker' : x.mic ? 'mic' : 'micOff'} /></span>; };
 function MuteButton({ live, id }: { live: Live; id: string }) { const { t } = use(), v = live.voice; if (!v || id === live.me) return null; const off = v.muted.has(id); return <button className="round" aria-label={off ? t.unmute : t.mute} aria-pressed={off} onClick={() => v.mute(id, !off)}><Icon n={off ? 'muted' : 'speaker'} /></button>; }
@@ -149,22 +155,27 @@ function Landing({ v, me, skew, act, hide }: { v: View; me: Player; skew: number
     <div className="you"><span>{num(me.cash)}</span><Clock until={v.deadline} skew={skew} /><button className="link" onClick={hide}>{t.see}</button></div></div>;
 }
 
+/** Money, with the change floating up when it goes up or down. */
+function Cash({ n }: { n: number }) {
+  const was = useRef(n), [d, set] = useState<[number, number]>([0, 0]);
+  useEffect(() => { const x = n - was.current; was.current = n; if (!x) return; set((o) => [x, o[1] + 1]); const i = setTimeout(() => set((o) => [0, o[1]]), 2400); return () => clearTimeout(i); }, [n]);
+  return <b>{num(n)}{d[0] !== 0 && <em key={d[1]} className={d[0] > 0 ? 'up' : 'down'}>{d[0] > 0 ? '+' : '−'}{num(Math.abs(d[0]))}</em>}</b>;
+}
 function Game({ live, send, home }: { live: Live; send: Send; home: () => void }) {
-  const { t, lang } = use(), v = live.s!, s = v as unknown as State, me = v.players.find((p) => p.id === live.me)!, cur = v.players[v.turn], mine = cur.id === me.id && !me.out, b = board(v.world), look = LOOK[v.world];
+  const { t, lang } = use(), { v, scene } = useStage(live.s!, live.me), s = v as unknown as State, me = v.players.find((p) => p.id === live.me)!, cur = v.players[v.turn], mine = cur.id === me.id && !me.out, b = board(v.world), look = LOOK[v.world];
   const [stop, setStop] = useState<number | null>(null), [sheet, setSheet] = useState(''), [hidden, setHidden] = useState(-1), [seen, setSeen] = useState(live.lines.length ? live.lines.at(-1)!.n : 0), last = live.lines.at(-1)?.n ?? 0;
-  const [arrived, setArrived] = useState(-1), strip = useRef<HTMLDivElement>(null), turn = useRef({ n: 0, turns: 0, at: 0 }); // turn: where the lucky wheel stands
+  const [sent, setSent] = useState<View | null>(null), strip = useRef<HTMLDivElement>(null), turn = useRef({ n: 0, turns: 0, at: 0 }); // turn: where the lucky wheel stands
   useEffect(() => { if (sheet === 'chat') setSeen(last); }, [sheet, last]);
   useEffect(() => { if (mine && v.phase === 'roll') buzz('heavy'); }, [mine, v.turnNo]);
-  // let the figure finish its walk before the deed covers the board
-  useEffect(() => { const i = setTimeout(() => setArrived(v.rolled), 300 + (v.dice[0] + v.dice[1]) * 145); return () => clearTimeout(i); }, [v.rolled]);
+  useEffect(() => { if (!sent) return; const i = setTimeout(() => setSent(null), 1500); return () => clearTimeout(i); }, [sent]); // one tap, one action
   useEffect(() => { const c = strip.current?.children[v.turn] as HTMLElement | undefined; if (strip.current && c) strip.current.scrollTo({ left: c.offsetLeft - strip.current.clientWidth / 2 + c.clientWidth / 2, behavior: 'smooth' }); }, [v.turn]);
-  const act = (m: object) => { buzz(); send(m); }, offer = v.trades.find((x) => x.to === me.id), items = (l: number[], c: number) => [...l.map((i) => placeName(v, i, t, lang)), ...(c ? [num(c)] : [])].join(', ') || t.nothing;
+  const act = (m: object) => { buzz(); setSent(v); send(m); }, offer = v.trades.find((x) => x.to === me.id), items = (l: number[], c: number) => [...l.map((i) => placeName(v, i, t, lang)), ...(c ? [num(c)] : [])].join(', ') || t.nothing;
   if (v.status === 'done') { const order = [...v.players].sort((a, b) => a.place - b.place); return <main className="done"><h1>{fill(t.winner, { p: order[0].name })}</h1><Parade l={order.slice(0, 3).map((p) => p.color)} /><ol className="list paper" style={paper(look.pa, look.ink)}>{order.map((p) => <li key={p.id} className={p.id === me.id ? 'me' : ''}><b>{p.place}</b><Avatar p={p} /><span className="grow">{p.name} <VoiceMark live={live} id={p.id} /></span><b>{p.out ? t.out : num(worth(s, p.id))}</b></li>)}</ol><div className="foot"><div className="talk-row"><button onClick={() => setSheet('chat')}>{t.chat}</button><VoiceBar live={live} /></div><button className="main" onClick={home}>{t.again}</button></div>{sheet === 'chat' && <Chat live={live} send={send} close={() => setSheet('')} />}<Bubbles live={live} /></main>; }
   const a = v.auction, min = minBid(s), news = v.log.filter((l) => !['go', 'start', 'land', 'debt', 'salary'].includes(l.k)).slice(-2), here = b.squares[cur.pos], d = v.debt, flights = stopsOf(s, me.id).filter((i) => b.squares[i].kind === 'air' && i !== me.pos);
-  const card = !a && v.card && v.phase !== 'offer' && v.card.p === cur.id ? v.card : null, wheel = v.world === 'wheel' && !a && (v.phase === 'spin' || !!v.spun);
+  const card = !a && v.card && v.phase !== 'offer' && v.card.p === cur.id ? v.card : null, wheel = v.world === 'wheel' && !a && (v.phase === 'spin' || !!v.spun), spun = scene?.spun ?? v.spun;
   const head = (title: string, until = v.deadline) => <div className="what"><h2>{title}</h2><Clock until={until} skew={live.skew} /></div>;
   const big = (label: string, m: object, off = false) => <button className="main" disabled={off} onClick={() => act(m)}>{label}</button>, soft = (label: string, m: object, off = false) => <button disabled={off} onClick={() => act(m)}>{label}</button>;
-  const controls = a ? <>{head(placeName(v, a.stop, t, lang), a.ends)}<p>{a.by ? fill(t.best, { v: num(a.bid), p: nameOf(v, a.by) }) : t.noBid}</p>{!me.out && <div className="row three">{[min, min + 20, min + 50].map((n) => <button key={n} className="main" disabled={a.by === me.id || me.cash < n} onClick={() => act({ t: 'bid', n })}>{num(n)}</button>)}</div>}</>
+  const go = scene?.move, controls = scene ? <div className="what"><h2>{go ? `${nameOf(v, go.p)}: ${scene.sum ? scene.dice[0] + scene.dice[1] + ' ' : ''}→ ${squareName(v.world, b.squares[go.to], t, lang, b.squares[go.to].kind !== 'air')}` : mine ? t.yourTurn : fill(t.turnOf, { p: cur.name })}</h2></div> : a ? <>{head(placeName(v, a.stop, t, lang), a.ends)}<p>{a.by ? fill(t.best, { v: num(a.bid), p: nameOf(v, a.by) }) : t.noBid}</p>{!me.out && <div className="row three">{[min, min + 20, min + 50].map((n) => <button key={n} className="main" disabled={a.by === me.id || me.cash < n} onClick={() => act({ t: 'bid', n })}>{num(n)}</button>)}</div>}</>
     : !mine ? head(fill(t.turnOf, { p: cur.name }))
     : v.phase === 'roll' ? me.jail ? <>{head(t.inJail)}{big(t.doublesTry, { t: 'roll' })}<div className="row two">{soft(fill(t.bail, { v: '$50' }), { t: 'bail' }, me.cash < 50)}{me.cards > 0 && soft(t.useCard, { t: 'card' })}</div></> : <>{head(v.doubles ? t.rollAgain : t.yourTurn)}{big(t.roll, { t: 'roll' })}</>
     : v.phase === 'offer' ? <>{head(placeName(v, cur.pos, t, lang))}<div className="row two">{big(fill(t.buyFor, { v: num(here.price) }), { t: 'buy' }, me.cash < here.price)}<button className="teal" onClick={() => act({ t: 'pass' })}>{t.auction}</button></div></>
@@ -174,17 +185,18 @@ function Game({ live, send, home }: { live: Live; send: Send; home: () => void }
     : v.phase === 'mine' && v.mine ? <>{head(t.K.mine)}<p>{fill(t.risk, { v: mineRisk(v.mine.digs) })}</p><div className="row two">{big(t.digMore, { t: 'dig' }, v.mine.digs >= MAX_DIGS)}{soft(fill(t.take, { v: num(v.mine.pot) }), { t: 'take' })}</div></>
     : <>{head(t.yourTurn)}{big(t.end, { t: 'end' })}</>;
   const shown = a && b.squares[a.stop].kind === 'street' && pic('places/' + b.squares[a.stop].place) ? b.squares[a.stop].place : '';
-  if (v.spun && v.spun.n !== turn.current.n) turn.current = { n: v.spun.n, turns: turn.current.turns + 1, at: WHEEL.indexOf(v.spun.k as typeof WHEEL[number]) };
-  const middle = wheel ? null : card ? <div className="card"><Rosette c={look.ink} /><p>{fill(t.CT[card.k], { v: card.v })}</p></div>
+  if (spun && spun.n !== turn.current.n) turn.current = { n: spun.n, turns: turn.current.turns + 1, at: WHEEL.indexOf(spun.k as typeof WHEEL[number]) };
+  const box = (roll: boolean, dice: [number, number]) => <div className="dicebox" key="dice"><Rosette c={look.ink} /><Dice dice={dice} roll={roll} /></div>;
+  const middle = scene?.k === 'card' && scene.card ? <div className="card in" key="card"><Rosette c={look.ink} /><p>{fill(t.CT[scene.card.k], { v: scene.card.v })}</p></div> : scene?.k === 'spin' ? null : scene ? box(scene.k === 'dice', scene.dice) : wheel ? null : card ? <div className="card"><Rosette c={look.ink} /><p>{fill(t.CT[card.k], { v: card.v })}</p></div>
     : v.phase === 'mine' && v.mine ? <div className="pot"><Rosette c={look.ink} n={14} a={0.66} f={4.2} /><strong>{num(v.mine.pot)}</strong></div>
     : a ? <div className="pot"><Rosette c={look.ink} /><strong>{num(a.bid || b.squares[a.stop].price)}</strong></div>
-    : <div className="dicebox"><Rosette c={look.ink} /><div className="dc" key={v.rolled}><Die n={v.dice[0]} /><Die n={v.dice[1]} /></div></div>;
-  return <main className={'game ' + v.world}><header className="bar"><h1>{worldName(v.world, lang)}</h1><span>{fill(t.round, { v: `${v.round}/${v.rounds}` })}</span><button className="round" aria-label={t.players} onClick={() => setSheet('players')}><Icon n="people" /></button></header>
-    <div className="chips" ref={strip}>{v.players.map((p, i) => <button key={p.id} className={(i === v.turn ? 'now ' : '') + (p.out ? 'gone' : '')} onClick={() => setSheet('players')}><Figure c={p.color} /><span><i>{p.name}</i><VoiceMark live={live} id={p.id} /><b>{p.out ? t.out : num(p.cash)}</b></span></button>)}</div>
-    <BoardView v={v} pick={setStop} name={(q) => squareName(v.world, q, t, lang, true)} speaking={(id) => !!live.voices[id]?.speaking && !live.voice?.muted.has(id)}>{shown || look.pic ? <Print n={shown || look.pic} at={shown ? undefined : look.at} cls="view" /> : <Wheel pa={look.pa} ink={look.ink} at={turn.current.at} turns={turn.current.turns} />}{middle}<div className="do">{controls}</div><div className="news" aria-live="polite">{news.map((l) => <p key={l.n}>{said(v, l, t, lang)}</p>)}</div></BoardView>
+    : box(false, v.dice);
+  return <main className={'game ' + v.world}><header className="bar"><h1>{worldName(v.world, lang)}</h1><span>{fill(t.round, { v: `${v.round}/${v.rounds}` })}</span><SoundButton /><button className="round" aria-label={t.players} onClick={() => setSheet('players')}><Icon n="people" /></button></header>
+    <div className="chips" ref={strip}>{v.players.map((p, i) => <button key={p.id} className={(i === v.turn ? 'now ' : '') + (p.out ? 'gone' : '')} onClick={() => setSheet('players')}><Figure c={p.color} /><span><i>{p.name}</i><VoiceMark live={live} id={p.id} />{p.out ? <b>{t.out}</b> : <Cash n={p.cash} />}</span></button>)}</div>
+    <BoardView v={v} scene={scene} lang={lang} pick={setStop} name={(q) => squareName(v.world, q, t, lang, true)} speaking={(id) => !!live.voices[id]?.speaking && !live.voice?.muted.has(id)}>{shown || look.pic ? <Print n={shown || look.pic} at={shown ? undefined : look.at} cls="view" /> : <Wheel pa={look.pa} ink={look.ink} at={turn.current.at} turns={turn.current.turns} />}{middle}<div className="do" inert={sent === v && !scene}>{controls}</div><div className="news" aria-live="polite">{news.map((l) => <p key={l.n}>{said(v, l, t, lang)}</p>)}</div></BoardView>
     <nav className="tools"><button disabled={me.out || !!a} onClick={() => setSheet('trade')}><Icon n="trade" />{t.trade}</button><button disabled={me.out} onClick={() => setSheet('mine')}><Icon n="home" />{t.build}</button><button onClick={() => setSheet('chat')}><Icon n="chat" />{t.chat}{last > seen && <i className="dot" />}</button><button onClick={() => setSheet('talk')}><Icon n={live.voice?.on && live.voice.mic ? 'mic' : 'call'} />{t.voice}</button></nav>
-    {mine && v.phase === 'offer' && arrived === v.rolled && hidden !== v.rolled && <Landing v={v} me={me} skew={live.skew} act={act} hide={() => setHidden(v.rolled)} />}
-    {offer && !a && <div className="offer paper" style={paper('#f5ecdc', '#3b2a1c')} role="alertdialog" aria-label={t.trade}><b>{fill(t.offers, { p: nameOf(v, offer.from) })}</b><p>{t.youGet}: {items(offer.give, offer.giveCash)}</p><p>{t.youGive}: {items(offer.get, offer.getCash)}</p><div className="row two"><button className="main" onClick={() => act({ t: 'accept', id: offer.id })}>{t.accept}</button><button onClick={() => act({ t: 'reject', id: offer.id })}>{t.reject}</button></div></div>}
+    {mine && !scene && v.phase === 'offer' && hidden !== v.rolled && <Landing v={v} me={me} skew={live.skew} act={act} hide={() => setHidden(v.rolled)} />}
+    {offer && !a && !scene && <div className="offer paper" style={paper('#f5ecdc', '#3b2a1c')} role="alertdialog" aria-label={t.trade}><b>{fill(t.offers, { p: nameOf(v, offer.from) })}</b><p>{t.youGet}: {items(offer.give, offer.giveCash)}</p><p>{t.youGive}: {items(offer.get, offer.getCash)}</p><div className="row two"><button className="main" onClick={() => act({ t: 'accept', id: offer.id })}>{t.accept}</button><button onClick={() => act({ t: 'reject', id: offer.id })}>{t.reject}</button></div></div>}
     {sheet === 'chat' && <Chat live={live} send={send} close={() => setSheet('')} />}{sheet === 'trade' && <TradeSheet v={v} me={me.id} send={act} close={() => setSheet('')} />}{sheet === 'mine' && <Estate v={v} me={me} send={act} pick={setStop} close={() => setSheet('')} />}
     {sheet === 'talk' && <Sheet title={t.voice} close={() => setSheet('')}><VoiceBar live={live} />{v.open && <p className="hint">{t.voiceNote}</p>}<ul className="list">{v.players.filter((p) => !p.bot).map((p) => <li key={p.id}><Avatar p={p} /><span className="grow">{p.name} <VoiceMark live={live} id={p.id} /></span><MuteButton live={live} id={p.id} /></li>)}</ul></Sheet>}
     {sheet === 'players' && <Sheet title={t.players} close={() => setSheet('')}><ul className="list">{v.players.map((p) => <li key={p.id}><Avatar p={p} /><div className="grow"><b>{p.name} <VoiceMark live={live} id={p.id} /></b><span>{p.out ? t.out : `${t.worth}: ${num(worth(s, p.id))}`}{p.away && !p.out ? `, ${t.away}` : ''}</span></div>{!p.out && <span className="dots">{stopsOf(s, p.id).map((i) => <i key={i} style={{ background: GROUP[b.squares[i].group] ?? '#3b3532' }} />)}</span>}</li>)}</ul>{!me.out && <button onClick={() => setSheet('leave')}><Icon n="out" />{t.leave}</button>}{me.out && <button onClick={home}>{t.again}</button>}</Sheet>}
@@ -195,14 +207,20 @@ function Game({ live, send, home }: { live: Live; send: Send; home: () => void }
 function Room({ code, exit }: { code: string; exit: (why: string) => void }) {
   const { t } = use(), { send, ...live } = useRoom(code);
   useEffect(() => { if (live.closed) exit(live.closed === 'left' ? '' : live.closed); }, [live.closed]);
+  const line = live.lines.at(-1), heard = useRef(line?.n ?? -1);
+  useEffect(() => { if (!line) return; if (heard.current >= 0 && line.n > heard.current && line.p !== live.me) play('message'); heard.current = line.n; }, [line?.n]);
   (window as any).karvon = live; // read by the browser test
-  return <>{live.s ? live.s.status === 'lobby' ? <Lobby live={live} send={send} /> : <Game live={live} send={send} home={() => exit('')} /> : null}{(!live.online || live.error) && <p className="toast" role="status">{live.online ? t.E[live.error] ?? t.E.oops : t.E.lost}</p>}</>;
+  return <>{live.s ? live.s.status === 'lobby' ? <Lobby live={live} send={send} /> : <Game live={live} send={send} home={() => exit('')} /> : <Splash />}{(!live.online || live.error) && <p className="toast" role="status">{live.online ? t.E[live.error] ?? t.E.oops : t.E.lost}</p>}</>;
 }
+const Splash = () => <main className="splash"><h1>Karvon</h1></main>;
+/** What the server said last time, so that the next start shows the game at once. */
+const known = (): Me | null => { try { const m = JSON.parse(localStorage.getItem('karvon-me') ?? 'null'); return m?.lang ? m : null; } catch { return null; } };
 function App() {
-  const [me, setMe] = useState<Me | null>(null), [err, setErr] = useState(''), [code, setCode] = useState(/^[A-Z2-9]{6}$/.test(startRoom) ? startRoom : ''), [note, setNote] = useState('');
-  useEffect(() => { tg?.ready?.(); tg?.expand?.(); try { tg?.disableVerticalSwipes?.(); tg?.setHeaderColor?.('#241219'); } catch { /* old Telegram */ } api<Me>('me').then(setMe).catch((e) => setErr(e.message)); }, []);
+  const [me, setMe] = useState<Me | null>(known), [err, setErr] = useState(''), [code, setCode] = useState(/^[A-Z2-9]{6}$/.test(startRoom) ? startRoom : ''), [note, setNote] = useState('');
+  useEffect(() => { const ask = (n: number) => void api<Me>('me').then(setMe).catch((e) => { if (e.message === 'auth' || !me) setErr(e.message); else if (n < 3) setTimeout(() => ask(n + 1), 3000); }); ask(0); }, []);
+  useEffect(() => { if (me) { document.documentElement.lang = me.lang ?? 'en'; try { localStorage.setItem('karvon-me', JSON.stringify(me)); } catch { /* private window */ } } }, [me]);
   if (err) return <main className="done"><h1>Karvon</h1>{(['uz', 'ru', 'en'] as Lang[]).map((l) => <p key={l} lang={l}>{texts[l].E[err] ?? texts[l].E.oops}</p>)}</main>;
-  if (!me) return null;
+  if (!me) return <Splash />;
   const setLang = (lang: Lang) => { setMe({ ...me, lang }); document.documentElement.lang = lang; void api('me', { lang }).catch(() => {}); };
   if (!me.lang) return <Languages pick={setLang} />;
   return <Ctx.Provider value={{ t: texts[me.lang], lang: me.lang, me }}>{code ? <Room key={code} code={code} exit={(why) => { setNote(why); setCode(''); history.replaceState(null, '', location.pathname + (location.hostname === 'localhost' ? location.search.replace(/&?room=\w+/, '') : '')); }} /> : <Home enter={setCode} setLang={setLang} note={note} setNotify={(notify) => { setMe({ ...me, notify }); void api('me', { notify }).catch(() => {}); }} />}</Ctx.Provider>;

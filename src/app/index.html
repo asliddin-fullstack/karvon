@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Karvon</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Old+Standard+TT:wght@400;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap">
-<script src="https://telegram.org/js/telegram-web-app.js"></script></head>
-<body><div id="root"></div><script type="module" src="./main.tsx"></script></body></html>
+<html lang="en" style="background:#241219"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Karvon</title>
+<script>(function(){var h=new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');try{if(h)sessionStorage.setItem('init',h);else h=sessionStorage.getItem('init')}catch(e){}window.__init=h||'';if(h)window.__me=fetch('/api/me',{headers:{'x-init-data':h}})})()</script>
+<link rel="preload" href="./fonts/text-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="./fonts/title-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script async src="https://telegram.org/js/telegram-web-app.js" onload="window.tgLoaded&&tgLoaded()"></script></head>
+<body><div id="root"><main class="splash"><h1>Karvon</h1></main></div><script type="module" src="./main.tsx"></script></body></html>

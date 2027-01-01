@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { board, cell, placeOf, rentTable, WORLDS } from '../src/shared/boards';
 import { act, canBuild, CHANCE, current, fullSet, join, JACKPOT, minBid, newState, rentAt, tick, TREASURE, WHEEL, worth, type State } from '../src/shared/engine';
+import { showMs } from '../src/shared/pace';
 
 const rng = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 const pick = (i: number, n: number) => (i + 0.5) / n;
@@ -122,5 +123,19 @@ describe('special boards', () => {
     const s = duel({ world: 'valley' }), p = P(s, 'p1'), m = at(s, 'mine'); p.pos = m - 3; roll(s, 1, 2); expect(s.phase).toBe('mine');
     act(s, 'p1', { t: 'dig' }, 0, () => 0.9); act(s, 'p1', { t: 'dig' }, 0, () => 0.9); act(s, 'p1', { t: 'take' }, 0, rng(1)); expect(p.cash).toBe(1660);
     s.phase = 'roll'; p.pos = m - 3; roll(s, 1, 2); act(s, 'p1', { t: 'dig' }, 0, () => 0.1); expect(p.cash).toBe(1660); expect(s.phase).toBe('end');
+  });
+});
+
+describe('showing moves', () => {
+  it('records every move and waits while it is shown', () => {
+    const s = duel(), p = P(s, 'p1'); p.pos = at(s, 'chance') - 3; roll(s, 1, 2, pick(CHANCE.findIndex(([k]) => k === 'jail'), CHANCE.length));
+    expect(s.moves.map((m) => [m.how, m.n, m.card?.k])).toEqual([['walk', 3, undefined], ['jump', 0, 'jail']]); expect(s.moves[1].to).toBe(board('classic').jail); expect(s.phase).toBe('end'); expect(s.deadline).toBe(40000 + showMs(s.moves, true, false)); expect(showMs(s.moves, true, false)).toBeGreaterThan(4000);
+  });
+  it('shows going back three squares as going back', () => { const s = duel(); P(s, 'p1').pos = at(s, 'chance') - 3; roll(s, 1, 2, pick(CHANCE.findIndex(([k]) => k === 'back'), CHANCE.length)); const m = s.moves[1]; expect([m.how, m.from - m.to]).toEqual(['back', 3]); });
+});
+describe('voice relay', () => {
+  it('keeps speech clear after packing', async () => {
+    const { encode, decode } = await import('../src/shared/adpcm'); const x = Float32Array.from({ length: 1600 }, (_, i) => 0.3 * Math.sin(i / 7) + 0.15 * Math.sin(i / 2.3)), first = encode(x), { data } = encode(x, first.step), y = decode(data);
+    expect(data.length).toBe(804); let noise = 0, sound = 0; x.forEach((v, i) => { noise += (v - y[i]) ** 2; sound += v * v; }); expect(10 * Math.log10(sound / noise)).toBeGreaterThan(18);
   });
 });

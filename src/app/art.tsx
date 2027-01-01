@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { World } from '../shared/boards';
 
 const files = import.meta.glob('./pics/**/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -30,6 +31,16 @@ export const Band = ({ c }: { c: string }) => <img className="bandline" alt="" s
 /** Styles that turn an element into a sheet of printed paper. */
 export const paper = (pa: string, ink: string) => ({ '--pa': pa, '--ink': ink, '--waves': waves(ink + '44') }) as React.CSSProperties;
 
+/** Two dice. While they roll, the faces change quickly and then slow down. */
+export function Dice({ dice, roll }: { dice: [number, number]; roll: boolean }) {
+  const [face, set] = useState(dice);
+  useEffect(() => {
+    if (!roll) return set(dice);
+    const any = (not: number) => 1 + ((not + Math.floor(Math.random() * 5)) % 6), l = [0, 60, 125, 195, 275, 365, 470, 590].map((t) => setTimeout(() => set((f) => [any(f[0]), any(f[1])]), t)); l.push(setTimeout(() => set(dice), 710));
+    return () => l.forEach(clearTimeout);
+  }, [roll, dice[0], dice[1]]);
+  return <div className={'dc' + (roll ? ' roll' : '')}><Die n={face[0]} /><Die n={face[1]} /></div>;
+}
 export const Die = ({ n }: { n: number }) => { const on = ([[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]])[n - 1]; return <span className="die" role="img" aria-label={String(n)}>{Array.from({ length: 9 }, (_, i) => <i key={i} className={on.includes(i) ? 'o' : ''} />)}</span>; };
 
 const WEDGE = ['+50', '−50', '+100', '✉', '+200', '−100', '➜', '★'];

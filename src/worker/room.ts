@@ -18,6 +18,7 @@ export class Room extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(async () => {
       this.s = (await ctx.storage.get<State>('s')) ?? null;
       if (this.s && !WORLDS.includes(this.s.world)) { this.s = null; await ctx.storage.deleteAll(); } // a room from the old game
+      if (this.s) { this.s.moves ??= []; this.s.moveN ??= 0; }
     });
   }
 
@@ -40,7 +41,8 @@ export class Room extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
-    if (typeof raw !== 'string' || raw.length > 24000) return ws.close(1009);
+    if (typeof raw !== 'string') return this.relay(ws, raw);
+    if (raw.length > 24000) return ws.close(1009);
     let m: any; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== 'object') return;
     const s = this.s, tag = (ws.deserializeAttachment() ?? {}) as Tag, err = (e: string) => ws.send(JSON.stringify({ t: 'error', e }));
@@ -108,6 +110,14 @@ export class Room extends DurableObject<Env> {
     }
     if (s.status === 'lobby') await this.list();
     await this.schedule();
+  }
+
+  /** Passes speech on to people who can't be reached directly. Packet: length of the list, the list of ids, sound. They get: length, sender, sound. */
+  private relay(ws: WebSocket, raw: ArrayBuffer) {
+    const tag = ws.deserializeAttachment() as Tag | null, b = new Uint8Array(raw); if (!tag?.id || !tag.voice || !tag.mic || b.length > 2000 || b.length < 6 || b[0] > 120) return;
+    const to = new Set(new TextDecoder().decode(b.subarray(1, 1 + b[0])).split(',')), from = new TextEncoder().encode(tag.id), sound = b.subarray(1 + b[0]), out = new Uint8Array(1 + from.length + sound.length);
+    out[0] = from.length; out.set(from, 1); out.set(sound, 1 + from.length);
+    for (const w of this.ctx.getWebSockets()) { const g = w.deserializeAttachment() as Tag | null; if (g?.id && g.id !== tag.id && g.voice && to.has(g.id)) try { w.send(out); } catch { /* closing */ } }
   }
 
   private async lines() { return (await this.ctx.storage.get<ChatLine[]>('chat')) ?? []; }
