@@ -27,7 +27,7 @@ A multiplayer property board game that runs inside Telegram. Buy streets, build 
 - **Live text chat and voice**, with a small speaker icon next to whoever is talking
 - **Trading** of streets and money, with both sides next to each other
 - **No round limit:** play until one player is left, or end early when everybody agrees
-- **House rules:** the host can switch double rent, vacation cash, auctions and even building on or off
+- **House rules:** the host can switch double rent, vacation cash, auctions, even building and "no rent for an owner in jail" on or off
 - **One minute per move**, and the host can pause the game
 - **A leaderboard** and turn notifications from the bot
 - **Three languages:** English, Russian and Uzbek

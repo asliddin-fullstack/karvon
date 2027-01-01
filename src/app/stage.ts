@@ -7,7 +7,7 @@ import type { View } from './useRoom';
 
 /** What is being shown right now, between two states of the game. */
 export interface Scene { k: 'dice' | 'spin' | 'prize' | 'card' | 'move'; p: string; dice: [number, number]; rolled: number; sum: boolean; spun: View['spun']; card: Move['card']; move: Move | null; at: Record<string, number> }
-const SOUND: Record<string, Sound> = { buy: 'buy', won: 'sold', house: 'build', hotel: 'build', wonder: 'win', jailed: 'jail', rent: 'pay', tax: 'pay', bail: 'pay', salary: 'coin', gold: 'coin', shielded: 'coin', vacation: 'coin', sell: 'coin', mortgage: 'coin', redeem: 'pay', traded: 'coin', offer: 'message', auction: 'bid', nobid: 'bad', debt: 'bad', out: 'bad', dig: 'dig', cave: 'cave', chance: 'card', treasure: 'card', freed: 'coin', usecard: 'coin' };
+const SOUND: Record<string, Sound> = { buy: 'buy', won: 'sold', house: 'build', hotel: 'build', wonder: 'win', jailed: 'jail', rent: 'pay', tax: 'pay', bail: 'pay', salary: 'coin', gold: 'coin', shielded: 'coin', norent: 'coin', vacation: 'coin', sell: 'coin', mortgage: 'coin', redeem: 'pay', traded: 'coin', offer: 'message', auction: 'bid', nobid: 'bad', debt: 'bad', out: 'bad', dig: 'dig', cave: 'cave', chance: 'card', treasure: 'card', freed: 'coin', usecard: 'coin' };
 const LOUD: Sound[] = ['win', 'cave', 'jail', 'bad', 'build', 'buy', 'sold', 'pay', 'coin'];
 function cues(a: View, b: View, me: string) {
   if (b.status === 'done') return play('win');

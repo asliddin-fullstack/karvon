@@ -10,9 +10,9 @@ export interface Prize { k: string; n: number; p: string; v?: number; s?: number
 /** level: 0 to 4 houses, 5 is a hotel. */
 export interface Deed { by: string; level: number; mort: boolean }
 export type Phase = 'roll' | 'offer' | 'auction' | 'debt' | 'fly' | 'spin' | 'mine' | 'end';
-/** What the host can switch on and off. double: an empty street of a full set costs twice the rent. vacation: taxes and fines wait on the holiday square for whoever lands there. auction: a street nobody bought is auctioned. even: houses go up evenly in a set. */
-export interface Rules { double: boolean; vacation: boolean; auction: boolean; even: boolean }
-export const RULES: Rules = { double: true, vacation: false, auction: true, even: true };
+/** What the host can switch on and off. double: an empty street of a full set costs twice the rent. vacation: taxes and fines wait on the holiday square for whoever lands there. auction: a street nobody bought is auctioned. even: houses go up evenly in a set. jail: an owner who is in jail collects no rent. */
+export interface Rules { double: boolean; vacation: boolean; auction: boolean; even: boolean; jail: boolean }
+export const RULES: Rules = { double: true, vacation: false, auction: true, even: true, jail: false };
 export const asRules = (x: unknown, old: Rules = RULES): Rules => { const r = { ...old }; for (const k of Object.keys(RULES) as (keyof Rules)[]) { const v = (x as Partial<Rules> | null | undefined)?.[k]; if (typeof v === 'boolean') r[k] = v; } return r; };
 export interface State {
   code: string; game: string; host: string; world: World; rules: Rules; open: boolean;
@@ -277,6 +277,7 @@ function land(s: State, now: number, r: Rng, depth = 0): void {
     const o = s.owned[q.i];
     if (!o) return setPhase(s, 'offer', now);
     if (o.by === p.id) { if (canFly(s)) return setPhase(s, 'fly', now); }
+    else if (!o.mort && s.rules.jail && s.players.find((x) => x.id === o.by)?.jail) log(s, 'norent', { p: p.id, q: o.by, s: q.i }); // before the shield, so that is kept
     else if (!o.mort && p.shield) { p.shield--; log(s, 'shielded', { p: p.id, s: q.i }); }
     else if (!o.mort) { const v = rentAt(s, q.i); log(s, 'rent', { p: p.id, q: o.by, s: q.i, v }); if (!pay(s, v, o.by, now)) return; }
   }
@@ -482,7 +483,7 @@ function autoAct(s: State, now: number, r: Rng) {
   const p = current(s), go = (a: Action) => act(s, p.id, a, now, r);
   switch (s.phase) {
     case 'roll':
-      if (p.jail) { const late = alive(s).some((q) => q !== p && stopsOf(s, q.id).some((i) => s.owned[i].level > 1)); if (!late && p.cards) return go({ t: 'card' }); if (!late && p.cash > 300) return go({ t: 'bail' }); }
+      if (p.jail) { const late = !s.rules.jail && alive(s).some((q) => q !== p && stopsOf(s, q.id).some((i) => s.owned[i].level > 1)); if (!late && p.cards) return go({ t: 'card' }); if (!late && p.cash > 300) return go({ t: 'bail' }); }
       return go({ t: 'roll' });
     case 'offer': { const q = sq(s, p.pos); return go(p.cash >= q.price && (p.cash - q.price >= 100 || value(s, p.id, q.i) > q.price * 1.3) ? { t: 'buy' } : { t: 'pass' }); }
     case 'debt': raise(s, p, s.debt!.n); return go(p.cash >= s.debt!.n ? { t: 'settle' } : { t: 'giveUp' });

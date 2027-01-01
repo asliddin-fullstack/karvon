@@ -179,6 +179,10 @@ describe('house rules', () => {
     const s = full({ rules: { ...RULES, even: false } }); for (let k = 0; k < 4; k++) act(s, 'p1', { t: 'build', stop: g[0] }, 0, rng(1)); expect(s.owned[g[0]].level).toBe(4); act(s, 'p1', { t: 'sell', stop: g[0] }, 0, rng(1)); expect(s.owned[g[0]].level).toBe(3);
     const e = full(); act(e, 'p1', { t: 'build', stop: g[0] }, 0, rng(1)); expect(() => act(e, 'p1', { t: 'build', stop: g[0] }, 0, rng(1))).toThrow('even');
   });
+  it('pays no rent to an owner in jail, when switched on', () => {
+    const go = (on: boolean, jail: number, shield = 0) => { const s = duel({ rules: { ...RULES, jail: on } }), p = P(s, 'p1'), q = P(s, 'p2'); give(s, 'p2', g[0]); q.jail = jail; p.shield = shield; p.pos = g[0] - 3; roll(s, 1, 2); return [p.cash, q.cash, p.shield, s.log.some((l) => l.k === 'norent')]; };
+    expect(go(true, 1)).toEqual([1500, 1500, 0, true]); expect(go(true, 0)).toEqual([1494, 1506, 0, false]); expect(go(false, 1)).toEqual([1494, 1506, 0, false]); expect(go(true, 1, 1)).toEqual([1500, 1500, 1, true]);
+  });
   it('lets only the host change them, before the start', () => { const s = lobby(2); join(s, 2, 'Bob'); act(s, 'p1', { t: 'set', rules: { auction: false } }, 0, rng(1)); expect(s.rules).toEqual({ ...RULES, auction: false }); expect(() => act(s, s.players.at(-1)!.id, { t: 'set', rules: { even: false } }, 0, rng(1))).toThrow('host'); });
 });
 describe('time', () => {

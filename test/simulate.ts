@@ -13,7 +13,7 @@ export function simulate(world: World) {
   for (const mode of ['usual', 'other'] as const) for (const n of [2, 4, MAX_PLAYERS[world]]) it(`${world} ${mode} with ${n}`, () => {
     const notes: string[] = [], seen = new Set<string>();
     for (let seed = 1; seed <= 6; seed++) {
-      const r = rng(seed * 991), s = newState('ABCDEF', { world, rules: mode === 'usual' ? RULES : { double: false, vacation: true, auction: false, even: false } }); join(s, 1, 'Ann');
+      const r = rng(seed * 991), s = newState('ABCDEF', { world, rules: mode === 'usual' ? RULES : { double: false, vacation: true, auction: false, even: false, jail: true } }); join(s, 1, 'Ann');
       for (let i = 1; i < n; i++) act(s, 'p1', { t: 'addBot' }, 0, r);
       act(s, 'p1', { t: 'start' }, 0, r); s.players.forEach((p) => { p.bot = true; });
       let now = 0, guard = 0, last = 0;
