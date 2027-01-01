@@ -1,38 +1,30 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { board, canOwn, houseCost, MAX_PLAYERS, placeOf, rentTable, WONDERS, WORLDS, worldName, type Lang, type Square, type World } from '../shared/boards';
 import { speed } from '../shared/pace';
-import { PHRASES, REACTIONS } from '../shared/chat';
+import { REACTIONS } from '../shared/chat';
 import { AIR_RENT, canBuild, canMortgage, canRaise, canSell, canTrade, canWonder, costAt, FIGURES, fullSet, hasWonder, HOTEL, minBid, mineRisk, mortgageOf, redeemCost, rentAt, RULES, stopsOf, voters, taxAt, wonderCost, worth, MAX_DIGS, WHEEL, type LogItem, type Rules, type State } from '../shared/engine';
-import { api, buzz, inBrowser, inTelegram, startRoom, tg } from './api';
+import { api, buzz, startRoom, tg } from './api';
 import { Band, COLORS, DEED, Dice, Die, Figure, GROUP, LOOK, paper, pic, Print, Disc, PrizeSign, Rosette, Wheel, warm } from './art';
 import { BoardView, Houses, Sign } from './Board';
 import { fill, texts, type Texts } from './i18n';
-import { play, setSound, soundOn, wake } from './sound';
+import { play, wake } from './sound';
 import { useStage } from './stage';
+import { Bubbles, Chat, Clock, Ctx, Icon, MuteButton, Sheet, SoundButton, SoundCheck, use, VoiceBar, VoiceMark, type Me, type Send } from './ui';
 import { useRoom, type Live, type View } from './useRoom';
+import { isKind, KINDS, LIMIT, type Kind } from '../shared/party/core';
+import { gameName } from '../shared/party/names';
 import './styles.css';
 
+const load = () => import('./party'), PartyRoom = lazy(() => load().then((m) => ({ default: m.PartyRoom })));
+type Game = 'karvon' | Kind;
+const title = (w: string, lang: Lang) => (isKind(w) ? gameName(w, lang) : worldName(w as World, lang));
+
 addEventListener('click', (e) => { if ((e.target as Element).closest?.('button:not(:disabled)')) play('tap'); });
-interface Me { name: string; lang: Lang | null; notify: boolean; bot: string }
-const Ctx = createContext<{ t: Texts; lang: Lang; me: Me }>(null!);
-const use = () => useContext(Ctx);
 const num = (n: number) => '$' + n.toLocaleString('en-US');
 
-const I = {
-  speaker: <path d="M4 9H8L13 5V19L8 15H4ZM16 9C17.5 10.5 17.5 13.5 16 15M18.5 6.5C22 10 22 14 18.5 17.5" />, mic: <path d="M12 3A3 3 0 0 0 9 6V11A3 3 0 0 0 15 11V6A3 3 0 0 0 12 3ZM5 11A7 7 0 0 0 19 11M12 18V21" />,
-  micOff: <path d="M12 3A3 3 0 0 0 9 6V11A3 3 0 0 0 15 11V6A3 3 0 0 0 12 3ZM5 11A7 7 0 0 0 19 11M12 18V21M4 3L20 21" />, muted: <path d="M4 9H8L13 5V19L8 15H4ZM17 9L22 15M22 9L17 15" />,
-  home: <path d="M4 11L12 4L20 11V20H4Z" />, out: <path d="M10 4H4V20H10M9 12H20M15 7L20 12L15 17" />, people: <path d="M9 11A3.5 3.5 0 1 0 9 4A3.5 3.5 0 0 0 9 11ZM2.5 20C2.5 16 5 14 9 14S15.5 16 15.5 20M16 4.5A3.5 3.5 0 0 1 16 11M18 14.5C20.5 15.5 21.5 17.5 21.5 20" />,
-  trade: <path d="M4 8H18L14 4M20 16H6L10 20" />,
-  pause: <path d="M8 5V19M16 5V19" />, go: <path d="M7 4L19 12L7 20Z" />, plus: <path d="M12 5V19M5 12H19" />, minus: <path d="M5 12H19" />, swap: <path d="M3 12H21M7 8L3 12L7 16M17 8L21 12L17 16" />,
-  back: <path d="M15 5L8 12L15 19" />, close: <path d="M6 6L18 18M18 6L6 18" />, chat: <path d="M4 5H20V16H11L6 20V16H4Z" />, gear: <path d="M4 7H20M4 12H20M4 17H20M9 5V9M15 10V14M8 15V19" />, send: <path d="M4 12L20 4L14 20L11 13Z" />, call: <path d="M5 4H9L11 9L8.5 10.5A11 11 0 0 0 13.5 15.5L15 13L20 15V19A1 1 0 0 1 19 20A15 15 0 0 1 4 5Z" />,
-};
-const Icon = ({ n }: { n: keyof typeof I }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{I[n]}</svg>;
 const Avatar = ({ p }: { p: { color: number } }) => <Figure c={p.color} cls="avatar" />;
 /** asleep: laid out already, but not shown yet, so that it opens at once. */
-function Sheet({ title, close, children, asleep = false }: { title: string; close: () => void; children: ReactNode; asleep?: boolean }) {
-  const { t } = use(); return <div className={'shade' + (asleep ? ' asleep' : '')} inert={asleep} onClick={close}><section className="sheet paper" style={paper(LOOK.classic.pa, LOOK.classic.ink)} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}><header><h2>{title}</h2><button className="round" onClick={close} aria-label={t.back}><Icon n="close" /></button></header>{children}</section></div>;
-}
 /** What the host can switch on and off, as small tiles. */
 function RuleTiles({ rules, set }: { rules: Rules; set?: (r: Rules) => void }) {
   const { t } = use(); return <fieldset className="tiles" disabled={!set}><legend>{t.gameRules}</legend>{(Object.keys(RULES) as (keyof Rules)[]).map((k) => <label key={k} className={rules[k] ? 'on' : ''}><span><b>{t.RU[k][0]}</b>{t.RU[k][1]}</span><input id={'rule-' + k} type="checkbox" checked={rules[k]} onChange={(e) => set?.({ ...rules, [k]: e.target.checked })} /></label>)}</fieldset>;
@@ -49,48 +41,45 @@ function Languages({ pick }: { pick: (l: Lang) => void }) {
   return <main className="langs"><Cover /><Parade /><div className="signs">{([['uz', 'Oʻzbekcha', 'Oʻyinni oʻzbek tilida boshlang'], ['ru', 'Русский', 'Начните игру на русском'], ['en', 'English', 'Start the game in English']] as [Lang, string, string][]).map(([l, a, b]) => <button key={l} lang={l} onClick={() => pick(l)}><b>{a}</b><span>{b}</span></button>)}</div></main>;
 }
 
-interface RoomRow { code: string; host: string; world: World; players: number; max: number }
-function Home({ enter, setLang, setNotify, note }: { enter: (c: string) => void; setLang: (l: Lang) => void; setNotify: (on: boolean) => void; note: string }) {
+const STRIP: Record<Kind, [string, string]> = { mafia: ['mafia-room', ''], bunker: ['bunker-door', ''], durak: ['cloth-green', 'cast/durak0'], burkozel: ['cloth-red', 'cast/burkozel7'] };
+/** The first page: one painted strip for each game. */
+function Games({ pick, enter, note, setLang }: { pick: (g: Game) => void; enter: (c: string) => void; note: string; setLang: (l: Lang) => void }) {
+  const { t, lang } = use(), [code, setCode] = useState(''), next = { uz: 'ru', ru: 'en', en: 'uz' } as Record<Lang, Lang>;
+  return <main className="games"><header><h1>{t.whatPlay}</h1><button className="link" aria-label={t.language} onClick={() => setLang(next[lang])}>{lang.toUpperCase()}</button></header>{note && <p className="alert" role="alert">{t.E[note] ?? t.E.oops}</p>}
+    <div className="strips"><button onClick={() => pick('karvon')}><img src={pic('party/cloth-green')} alt="" /><Parade l={[0, 16]} /><b>Karvon</b><span>{t.G.karvon}</span></button>{KINDS.map((k) => <button key={k} className={k} onClick={() => pick(k)}><img src={pic('party/' + STRIP[k][0])} alt="" />{STRIP[k][1] && <img className="star" src={pic(STRIP[k][1])} alt="" />}<b>{gameName(k, lang)}</b><span>{t.G[k]}, {LIMIT[k].join('–')}</span></button>)}</div>
+    <form className="row" onSubmit={(e) => { e.preventDefault(); if (code.length === 6) enter(code); }}><input id="anycode" value={code} maxLength={6} autoCapitalize="characters" autoComplete="off" placeholder={t.friendsCode} aria-label={t.friendsCode} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ''))} /><button className="teal" disabled={code.length !== 6}>{t.join}</button></form></main>;
+}
+/** The page of one of the party games: open a table or sit down at one. */
+function PartyHome({ kind, enter, back }: { kind: Kind; enter: (c: string) => void; back: () => void }) {
+  const { t, lang } = use(), [rooms, setRooms] = useState<RoomRow[]>([]), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  useEffect(() => { void load(); const ask = () => api<RoomRow[]>('rooms').then((l) => setRooms(l.filter((r) => r.world === kind))).catch(() => {}); void ask(); const i = setInterval(ask, 8000); return () => clearInterval(i); }, [kind]);
+  const create = async () => { setBusy(true); try { enter((await api<{ code: string }>('rooms', { kind })).code); } catch (e) { setErr((e as Error).message); setBusy(false); } };
+  if (busy) return <Splash />;
+  return <main className={'phome ' + kind}><img className="roombg" src={pic('party/' + STRIP[kind][0])} alt="" /><button className="round" aria-label={t.back} onClick={back}><Icon n="back" /></button><div className="poster"><div className={'troupe ' + kind}>{[1, 5, 0, 7, 3].map((c) => <img key={c} src={pic(`cast/${kind}${c}`)} alt="" />)}</div><h1>{gameName(kind, lang)}</h1><p>{t.G[kind]}</p></div>{err && <p className="alert" role="alert">{t.E[err] ?? t.E.oops}</p>}<button className="main" onClick={() => void create()}>{t.newTable}</button>
+    <h2>{t.open}</h2>{rooms.length ? <ul className="list">{rooms.map((r) => <li key={r.code}><div className="grow"><b>{r.host}</b><span>{r.players}/{r.max}</span></div><button className="teal" onClick={() => enter(r.code)}>{t.join}</button></li>)}</ul> : <p>{t.noRooms}</p>}</main>;
+}
+
+interface RoomRow { code: string; host: string; world: World | Kind; players: number; max: number }
+function Home({ back, enter, setLang, setNotify, note }: { back: () => void; enter: (c: string) => void; setLang: (l: Lang) => void; setNotify: (on: boolean) => void; note: string }) {
   const { t, me, lang } = use(); const [rooms, setRooms] = useState<RoomRow[]>([]), [sheet, setSheet] = useState(''), [code, setCode] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(note);
   const [o, setO] = useState({ world: 'classic' as World, rules: RULES, open: false }), [stats, setStats] = useState<any>(null);
-  const load = () => api<RoomRow[]>('rooms').then(setRooms).catch(() => {});
+  const load = () => api<RoomRow[]>('rooms').then((l) => setRooms(l.filter((r) => !isKind(r.world)))).catch(() => {});
   useEffect(() => { void load(); const i = setInterval(load, 8000); return () => clearInterval(i); }, []);
   const create = async () => { setBusy(true); try { enter((await api<{ code: string }>('rooms', o)).code); } catch (e) { setErr((e as Error).message); setSheet(''); setBusy(false); } };
   const [early, setEarly] = useState(false); useEffect(() => { const i = setTimeout(() => setEarly(true), 700); return () => clearTimeout(i); }, []);
   if (busy) return <Splash />; // at once, while the server makes the room
-  return <main className="home"><button className="round gear" aria-label={t.settings} onClick={() => setSheet('settings')}><Icon n="gear" /></button><Cover /><Parade /><p className="tag">{t.tagline}</p>
+  return <main className="home"><button className="round gear back" aria-label={t.back} onClick={back}><Icon n="back" /></button><button className="round gear" aria-label={t.settings} onClick={() => setSheet('settings')}><Icon n="gear" /></button><Cover /><Parade /><p className="tag">{t.tagline}</p>
     <div className="body">{err && <p className="alert" role="alert">{t.E[err] ?? t.E.oops}</p>}
       <button className="main" onClick={() => setSheet('new')}>{t.newGame}</button>
       <form className="row" onSubmit={(e) => { e.preventDefault(); if (code.length === 6) enter(code); }}><input id="code" value={code} maxLength={6} autoCapitalize="characters" autoComplete="off" placeholder={t.friendsCode} aria-label={t.friendsCode} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ''))} /><button className="teal" disabled={code.length !== 6}>{t.join}</button></form>
-      <h2>{t.open}</h2>{rooms.length ? <ul className="list">{rooms.map((r) => <li key={r.code}><div className="grow"><b>{r.host}</b><span>{worldName(r.world, lang)}, {r.players}/{r.max}</span></div><button className="teal" onClick={() => enter(r.code)}>{t.join}</button></li>)}</ul> : <p>{t.noRooms}</p>}
+      <h2>{t.open}</h2>{rooms.length ? <ul className="list">{rooms.map((r) => <li key={r.code}><div className="grow"><b>{r.host}</b><span>{title(r.world, lang)}, {r.players}/{r.max}</span></div><button className="teal" onClick={() => enter(r.code)}>{t.join}</button></li>)}</ul> : <p>{t.noRooms}</p>}
       <div className="row two"><button onClick={() => { setSheet('stats'); api('stats').then(setStats).catch(() => {}); }}>{t.leaders}</button><button onClick={() => setSheet('rules')}>{t.rules}</button></div></div>
     {sheet === 'rules' && <Sheet title={t.rules} close={() => setSheet('')}><ul className="rules">{t.R.map((r) => <li key={r}>{r}</li>)}</ul><p className="hint">{t.credits}</p></Sheet>}
     {sheet === 'settings' && <Sheet title={t.settings} close={() => setSheet('')}><div className="seg" role="group" aria-label={t.language}>{([['uz', 'Oʻzbekcha'], ['ru', 'Русский'], ['en', 'English']] as [Lang, string][]).map(([l, a]) => <button key={l} lang={l} aria-pressed={l === lang} onClick={() => setLang(l)}>{a}</button>)}</div><div className="opts"><SoundCheck /><label className="check"><span>{t.notify}</span><input id="notify" type="checkbox" checked={me.notify} onChange={(e) => setNotify(e.target.checked)} /></label></div></Sheet>}
-    {sheet === 'stats' && <Sheet title={t.leaders} close={() => setSheet('')}>{stats && <><p className="mine"><b>{stats.mine.points}</b> {t.points} <b>{stats.mine.wins}</b> {t.wins} <b>{stats.mine.games}</b> {t.games}</p>{stats.top.length ? <ol className="list">{stats.top.map((r: any, i: number) => <li key={i} className={r.me ? 'me' : ''}><b>{i + 1}</b><span className="grow">{r.name}</span><b>{r.points}</b></li>)}</ol> : <p>{t.noLeaders}</p>}<h3>{t.history}</h3><ul className="list">{stats.last.map((r: any) => <li key={r.ended_at}><span className="grow">{worldName(r.world, lang)}, {new Date(r.ended_at).toLocaleDateString(lang)}</span><b>{t.place} {r.place}/{r.players}</b></li>)}</ul></>}</Sheet>}
+    {sheet === 'stats' && <Sheet title={t.leaders} close={() => setSheet('')}>{stats && <><p className="mine"><b>{stats.mine.points}</b> {t.points} <b>{stats.mine.wins}</b> {t.wins} <b>{stats.mine.games}</b> {t.games}</p>{stats.top.length ? <ol className="list">{stats.top.map((r: any, i: number) => <li key={i} className={r.me ? 'me' : ''}><b>{i + 1}</b><span className="grow">{r.name}</span><b>{r.points}</b></li>)}</ol> : <p>{t.noLeaders}</p>}<h3>{t.history}</h3><ul className="list">{stats.last.map((r: any) => <li key={r.ended_at}><span className="grow">{title(r.world, lang)}, {new Date(r.ended_at).toLocaleDateString(lang)}</span><b>{t.place} {r.place}/{r.players}</b></li>)}</ul></>}</Sheet>}
   
     {(early || sheet === 'new') && <Sheet title={t.newGame} asleep={sheet !== 'new'} close={() => setSheet('')}><Notes value={o.world} set={(world) => setO({ ...o, world })} /><RuleTiles rules={o.rules} set={(rules) => setO({ ...o, rules })} /><label className="check"><span><b>{t.openRoom}</b> {t.openSub}</span><input id="open" type="checkbox" checked={o.open} onChange={(e) => setO({ ...o, open: e.target.checked })} /></label><div className="stick"><button className="main" disabled={busy} onClick={create}>{fill(t.play, { w: worldName(o.world, lang) })}</button></div></Sheet>}</main>;
 }
-
-const SoundCheck = () => { const { t } = use(), [on, set] = useState(soundOn); return <label className="check"><span>{t.sound}</span><input id="sound" type="checkbox" checked={on} onChange={(e) => { setSound(e.target.checked); set(e.target.checked); }} /></label>; };
-const SoundButton = () => { const { t } = use(), [on, set] = useState(soundOn); return <button className="round" aria-label={t.sound} aria-pressed={on} onClick={() => { setSound(!on); set(!on); }}><Icon n={on ? 'speaker' : 'muted'} /></button>; };
-
-type Send = (m: object) => void;
-/** Voice buttons. */
-function VoiceBar({ live }: { live: Live }) {
-  const { t } = use(), v = live.voice, [busy, setBusy] = useState(false); if (!v) return null;
-  if (!v.on) return <button className="voice" disabled={busy} onClick={async () => { setBusy(true); try { await v.join(); } catch { /* stays off */ } setBusy(false); }}><Icon n="call" />{t.joinVoice}</button>;
-  return <div className="voicebar">{v.canSpeak ? <button className={v.mic ? 'live' : ''} aria-pressed={v.mic} data-hot={v.speaking || undefined} onClick={() => v.setMic(!v.mic)}><Icon n={v.mic ? 'mic' : 'micOff'} />{v.mic ? t.micOn : t.micOff}</button> : <><p role="status">{t.MIC[v.problem || 'asking']}</p>{v.problem !== 'asking' && <button className="live" onClick={() => void v.askMic()}><Icon n="mic" />{t.micTry}</button>}{v.problem !== 'asking' && inTelegram && live.s && <button onClick={() => inBrowser(live.s!.code)}>{t.micBrowser}</button>}</>}<button onClick={() => v.leave()}>{t.leaveVoice}</button></div>;
-}
-const VoiceMark = ({ live, id }: { live: Live; id: string }) => { const { t } = use(), x = live.voices[id]; if (!x) return null; const off = live.voice?.muted.has(id); return <span className={'vmark' + (x.speaking && !off ? ' talk' : '')} role="img" aria-label={x.speaking ? t.speaking : t.voice}><Icon n={off ? 'muted' : x.speaking ? 'speaker' : x.mic ? 'mic' : 'micOff'} /></span>; };
-function MuteButton({ live, id }: { live: Live; id: string }) { const { t } = use(), v = live.voice; if (!v || id === live.me) return null; const off = v.muted.has(id); return <button className="round" aria-label={off ? t.unmute : t.mute} aria-pressed={off} onClick={() => v.mute(id, !off)}><Icon n={off ? 'muted' : 'speaker'} /></button>; }
-function Chat({ live, send, close }: { live: Live; send: Send; close: () => void }) {
-  const { t } = use(), [x, setX] = useState(''), end = useRef<HTMLDivElement>(null), lines = live.lines.filter((l) => !live.voice?.muted.has(l.p));
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [lines.length]);
-  return <Sheet title={t.chat} close={close}><VoiceBar live={live} />{live.s?.open && <p className="hint">{t.voiceNote}</p>}<div className="lines" aria-live="polite">{lines.map((l) => <p key={l.n} className={l.p === live.me ? 'me' : ''}><b style={{ color: `color-mix(in srgb, ${COLORS[live.s?.players.find((p) => p.id === l.p)?.color ?? 14]} 62%, #1a1210)` }}>{l.name}</b>{l.text}</p>)}<div ref={end} /></div>
-    <div className="scroll">{REACTIONS.map((k) => <button key={k} onClick={() => { send({ t: 'chat', k }); close(); }}>{k}</button>)}{PHRASES.map((k) => <button key={k} onClick={() => { send({ t: 'chat', k }); close(); }}>{t.C[k]}</button>)}</div>
-    <form className="row" onSubmit={(e) => { e.preventDefault(); if (x.trim()) { send({ t: 'say', text: x }); setX(''); } }}><input id="say" value={x} maxLength={200} placeholder={t.say} aria-label={t.say} autoComplete="off" onChange={(e) => setX(e.target.value)} /><button className="teal" aria-label={t.send}><Icon n="send" /></button></form></Sheet>;
-}
-const Bubbles = ({ live }: { live: Live }) => { const { t } = use(); return <div className="bubbles" aria-live="polite">{live.bubbles.filter((b) => !live.voice?.muted.has(b.p)).map((b) => { const p = live.s?.players.find((x) => x.id === b.p); return <div key={b.n}><b>{p?.name}</b> {t.C[b.k] ?? b.k}</div>; })}</div>; };
 
 function Lobby({ live, send }: { live: Live; send: Send }) {
   const { t, me, lang } = use(), [busy, setBusy] = useState(false), [dress, setDress] = useState(false), s = live.s!, host = s.host === live.me, [copied, setCopied] = useState(false), max = MAX_PLAYERS[s.world];
@@ -108,7 +97,6 @@ function Lobby({ live, send }: { live: Live; send: Send }) {
     <div className="foot">{host ? <button className="main" onClick={() => send({ t: 'start' })}>{t.start}</button> : <p>{t.waitHost}</p>}</div>{dress && <Sheet title={t.figure} close={() => setDress(false)}><div className="closet">{Array.from({ length: FIGURES }, (_, k) => { const c = k < 2 ? k : k === 2 ? FIGURES - 1 : k - 1, p = s.players.find((x) => x.color === c), mine = p?.id === live.me; return <button key={c} aria-pressed={mine} disabled={!!p && !p.bot && !mine} onClick={() => { send({ t: 'figure', c }); setDress(false); }}><Figure c={c} /></button>; })}</div></Sheet>}</main>;
 }
 
-function Clock({ until, skew }: { until: number; skew: number }) { const [, f] = useState(0); useEffect(() => { const i = setInterval(() => f((n) => n + 1), 500); return () => clearInterval(i); }, []); return <b className="clock">{Math.max(0, Math.ceil((until - Date.now() - skew) / 1000))}</b>; }
 type Player = View['players'][number];
 const nameOf = (v: View, id?: string) => v.players.find((p) => p.id === id)?.name ?? '';
 function squareName(w: World, q: Square, t: Texts, lang: Lang, short = false) { return q.kind === 'street' ? placeOf(q.place, lang) : q.kind === 'air' && !short ? fill(t.airOf, { s: placeOf(q.place, lang) }) : t.K[q.kind]; }
@@ -241,20 +229,20 @@ function Room({ code, exit }: { code: string; exit: (why: string) => void }) {
   const line = live.lines.at(-1), heard = useRef(line?.n ?? -1);
   useEffect(() => { if (!line) return; if (heard.current >= 0 && line.n > heard.current && line.p !== live.me) play('message'); heard.current = line.n; }, [line?.n]);
   (window as any).karvon = live; // read by the browser test
-  return <>{live.s ? live.s.status === 'lobby' ? <Lobby live={live} send={send} /> : <Game live={live} send={send} home={() => exit('')} /> : <Splash />}{(!live.online || live.error) && <p className="toast" role="status">{live.online ? t.E[live.error] ?? t.E.oops : t.E.lost}</p>}</>;
+  return <>{live.s && 'kind' in live.s ? <Suspense fallback={<Splash />}><PartyRoom live={live} send={send} home={() => exit('')} /></Suspense> : live.s ? live.s.status === 'lobby' ? <Lobby live={live} send={send} /> : <Game live={live} send={send} home={() => exit('')} /> : <Splash />}{(!live.online || live.error) && <p className="toast" role="status">{live.online ? t.E[live.error] ?? t.E.oops : t.E.lost}</p>}</>;
 }
 const Splash = () => <main className="splash"><h1>Karvon</h1></main>;
 /** What the server said last time, so that the next start shows the game at once. */
 const known = (): Me | null => { try { const m = JSON.parse(localStorage.getItem('karvon-me') ?? 'null'); return m?.lang ? m : null; } catch { return null; } };
 function App() {
-  const [me, setMe] = useState<Me | null>(known), [err, setErr] = useState(''), [code, setCode] = useState(/^[A-Z2-9]{6}$/.test(startRoom) ? startRoom : ''), [note, setNote] = useState('');
+  const [me, setMe] = useState<Me | null>(known), [err, setErr] = useState(''), [code, setCode] = useState(/^[A-Z2-9]{6}$/.test(startRoom) ? startRoom : ''), [note, setNote] = useState(''), [game, setGame] = useState<Game | null>(null);
   useEffect(() => { const ask = (n: number) => void api<Me>('me').then(setMe).catch((e) => { if (e.message === 'auth' || !me) setErr(e.message); else if (n < 3) setTimeout(() => ask(n + 1), 3000); }); ask(0); }, []);
   useEffect(() => { if (me) { document.documentElement.lang = me.lang ?? 'en'; try { localStorage.setItem('karvon-me', JSON.stringify(me)); } catch { /* private window */ } } }, [me]);
   if (err) return <main className="done"><h1>Karvon</h1>{(['uz', 'ru', 'en'] as Lang[]).map((l) => <p key={l} lang={l}>{texts[l].E[err] ?? texts[l].E.oops}</p>)}</main>;
   if (!me) return <Splash />;
   const setLang = (lang: Lang) => { setMe({ ...me, lang }); document.documentElement.lang = lang; void api('me', { lang }).catch(() => {}); };
   if (!me.lang) return <Languages pick={setLang} />;
-  return <Ctx.Provider value={{ t: texts[me.lang], lang: me.lang, me }}>{code ? <Room key={code} code={code} exit={(why) => { setNote(why); setCode(''); history.replaceState(null, '', location.pathname + (location.hostname === 'localhost' ? location.search.replace(/&?room=\w+/, '') : '')); }} /> : <Home enter={setCode} setLang={setLang} note={note} setNotify={(notify) => { setMe({ ...me, notify }); void api('me', { notify }).catch(() => {}); }} />}</Ctx.Provider>;
+  return <Ctx.Provider value={{ t: texts[me.lang], lang: me.lang, me }}>{code ? <Room key={code} code={code} exit={(why) => { setNote(why); setCode(''); history.replaceState(null, '', location.pathname + (location.hostname === 'localhost' ? location.search.replace(/&?room=\w+/, '') : '')); }} /> : !game ? <Games pick={setGame} enter={setCode} note={note} setLang={setLang} /> : game !== 'karvon' ? <PartyHome kind={game} enter={setCode} back={() => { setNote(''); setGame(null); }} /> : <Home back={() => { setNote(''); setGame(null); }} enter={setCode} setLang={setLang} note={note} setNotify={(notify) => { setMe({ ...me, notify }); void api('me', { notify }).catch(() => {}); }} />}</Ctx.Provider>;
 }
 createRoot(document.getElementById('root')!).render(<App />);
-warm(REACTIONS.join(''), [() => wake(), ...WORLDS.map((w) => () => void board(w))]);
+warm(REACTIONS.join(''), [() => wake(), ...WORLDS.map((w) => () => void board(w)), () => void load()]);

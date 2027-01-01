@@ -1,5 +1,7 @@
 import { asRules } from '../shared/engine';
-import { WORLDS, worldName, type World } from '../shared/boards';
+import { WORLDS, worldName } from '../shared/boards';
+import { isKind } from '../shared/party/core';
+import { gameName } from '../shared/party/names';
 import { whoIs } from './auth';
 import type { Env } from './env';
 import type { Room } from './room';
@@ -36,14 +38,14 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     case 'GET /api/rooms':
       return json((await env.DB.prepare('SELECT code, host, world, players, max FROM rooms WHERE size = \'\' AND updated_at > ? AND players < max ORDER BY updated_at DESC LIMIT 30').bind(Date.now() - 1500000).all()).results);
     case 'POST /api/rooms': {
-      const o = { world: WORLDS.includes(body.world) ? body.world : 'classic', rules: asRules(body.rules), open: body.open === true };
+      const o = isKind(body.kind) ? { kind: body.kind, opts: body.opts, open: body.open === true } : { world: WORLDS.includes(body.world) ? body.world : 'classic', rules: asRules(body.rules), open: body.open === true };
       for (let i = 0; i < 5; i++) { const code = newCode(); if (await room(env, code).create(code, o, url.origin)) return json({ code }); }
       return json({ e: 'oops' }, 500);
     }
     case 'POST /api/invite': {
       if (!CODE.test(body.code)) return json({ e: 'gone' }, 404);
-      const world: World = WORLDS.includes(body.world) ? body.world : 'classic', lang = asLang(body.lang), link = await roomLink(env.TELEGRAM_BOT_TOKEN, env.BOT_NAME ?? botName, body.code);
-      const id = await inviteCard(env.TELEGRAM_BOT_TOKEN, u, lang, worldName(world, lang), world, url.origin, link).catch((e) => { console.warn('invite', String(e)); return null; });
+      const kind = isKind(body.world) ? body.world : null, world = kind ?? (WORLDS.includes(body.world) ? body.world : 'classic'), lang = asLang(body.lang), link = await roomLink(env.TELEGRAM_BOT_TOKEN, env.BOT_NAME ?? botName, body.code);
+      const id = await inviteCard(env.TELEGRAM_BOT_TOKEN, u, lang, kind ? gameName(kind, lang) : `Karvon, ${worldName(world, lang)}`, world, url.origin, link).catch((e) => { console.warn('invite', String(e)); return null; });
       return json({ link, id });
     }
     case 'GET /api/ice': { // servers that help phones find each other for voice; the relay is optional

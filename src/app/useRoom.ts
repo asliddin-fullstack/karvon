@@ -20,7 +20,7 @@ export function useRoom(code: string) {
     if (ws.current?.readyState !== 1) return;
     if (m instanceof Uint8Array) return ws.current.send(m as Uint8Array<ArrayBuffer>);
     const g = game.current, i = ++g.n; ws.current.send(JSON.stringify({ ...m, i }));
-    if (g.seen?.status !== 'play' || g.seen.paused || !SURE.includes((m as Action).t)) return;
+    if (g.seen?.status !== 'play' || 'kind' in g.seen || g.seen.paused || !SURE.includes((m as Action).t)) return;
     try {
       const next = structuredClone(g.seen); act(next as unknown as State, g.me, m as Action, Date.now() + g.skew, noLuck);
       g.ask = i; g.seen = next; set((o) => ({ ...o, s: next }));

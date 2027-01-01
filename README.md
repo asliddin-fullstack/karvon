@@ -2,9 +2,19 @@
 
 ![Bronze figures on coloured bases while a light passes over them](docs/screenshots/invite.webp)
 
-A multiplayer property board game that runs inside Telegram. Buy streets, build houses, trade with friends and be the last one standing.
+Five multiplayer games for friends, inside Telegram: **Karvon**, a property board game, and the classics **Mafia**, **Bunker**, **Durak** and **Burkozyol**.
 
 **Play:** [@sky_corp_bot](https://t.me/sky_corp_bot)
+
+| Choose a game | Mafia: the night | Mafia: the morning paper |
+|---|---|---|
+| ![Five painted strips, one for each game](docs/screenshots/games.webp) | ![Players around the table under the moon](docs/screenshots/mafia-night.webp) | ![A newspaper tells who was voted out](docs/screenshots/mafia-news.webp) |
+
+| Bunker | Durak | Burkozyol |
+|---|---|---|
+| ![Survivors in front of the shelter door](docs/screenshots/bunker.webp) | ![Beating cards on a green table](docs/screenshots/durak.webp) | ![A combination takes the lead](docs/screenshots/burkozyol.webp) |
+
+## The board game
 
 | Home | Choose a board | Choose a figure |
 |---|---|---|
@@ -21,6 +31,17 @@ A multiplayer property board game that runs inside Telegram. Buy streets, build 
 | World Wonders | Lucky Wheel | Death Valley |
 |---|---|---|
 | ![World Wonders board](docs/screenshots/world-wonders.webp) | ![Lucky Wheel board](docs/screenshots/lucky-wheel.webp) | ![Gold mine on the Death Valley board](docs/screenshots/death-valley.webp) |
+
+## The party games
+
+| Game | Players | In short |
+|---|---|---|
+| Mafia | 5–15 | Secret roles. The app is the host: nights, a morning newspaper, a minute each to speak, and a vote. |
+| Bunker | 4–16 | A disaster, and a shelter with room for half. Open a card each round and explain why you should go in. |
+| Durak | 2–6 | 36 cards, beat or take. Passing the attack on is a switch. |
+| Burkozyol | 2–4 | Four cards each, bura, molodka, Moscow and four ends. Twelve penalty points lose. |
+
+Each game has its own painted characters, computer players, chat and voice. At night in Mafia the town can't talk, and the dead only hear each other. Secrets never leave the server: every phone gets only what its player may see.
 
 ## Features
 
@@ -54,7 +75,7 @@ A multiplayer property board game that runs inside Telegram. Buy streets, build 
 - **Voice:** WebRTC, directly between phones
 
 ```
-src/shared   boards, rules and computer players
+src/shared   boards, rules and computer players (party/ has the four other games)
 src/worker   API, rooms, Telegram bot
 src/app      screens, translations, pictures
 test         rule tests and full simulated games
@@ -101,4 +122,4 @@ Voice may fail on some mobile networks without a relay. To add one, set the `TUR
 
 ## Credits
 
-The engravings and photographs come from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access) Open Access collection (CC0), [Wikimedia Commons](https://commons.wikimedia.org) and [Openverse](https://openverse.org) (public domain or CC0). Each one is listed with its source in [`credits.json`](src/app/pics/credits.json). The bronze figures, the frame of the lucky wheel and three Death Valley drawings were made for this game with AI.
+The engravings and photographs come from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access) Open Access collection (CC0), [Wikimedia Commons](https://commons.wikimedia.org) and [Openverse](https://openverse.org) (public domain or CC0). Each one is listed with its source in [`credits.json`](src/app/pics/credits.json). The bronze figures, the painted rooms and characters of the party games, the court cards, the frame of the lucky wheel and three Death Valley drawings were made for this game with AI.
