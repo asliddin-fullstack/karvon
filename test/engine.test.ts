@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { board, cell, placeOf, rentTable, WORLDS } from '../src/shared/boards';
-import { act, canBuild, CHANCE, current, fullSet, join, JACKPOT, minBid, newState, rentAt, tick, TREASURE, WHEEL, worth, type State } from '../src/shared/engine';
+import { act, canBuild, CHANCE, current, fullSet, join, JACKPOT, minBid, newState, nextAlarm, rentAt, RULES, tick, TREASURE, WHEEL, worth, type State } from '../src/shared/engine';
 import { showMs } from '../src/shared/pace';
 
 const rng = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 const pick = (i: number, n: number) => (i + 0.5) / n;
 const lobby = (n: number, o: Partial<State> = {}) => { const s = newState('ABCDEF', o); join(s, 1, 'Ann'); for (let i = 1; i < n; i++) act(s, 'p1', { t: 'addBot' }, 0, rng(1)); return s; };
-/** Two people in a long game, started, Ann (p1) to move first. */
-const duel = (o: Partial<State> = {}) => { const s = newState('ABCDEF', { mode: 'long', ...o }); join(s, 1, 'Ann'); join(s, 2, 'Bob'); act(s, 'p1', { t: 'start' }, 0, () => 0.99); s.turn = s.players.findIndex((p) => p.id === 'p1'); return s; };
+/** Two people in a game, started, Ann (p1) to move first. */
+const duel = (o: Partial<State> = {}) => { const s = newState('ABCDEF', o); join(s, 1, 'Ann'); join(s, 2, 'Bob'); act(s, 'p1', { t: 'start' }, 0, () => 0.99); s.turn = s.players.findIndex((p) => p.id === 'p1'); return s; };
 const P = (s: State, id: string) => s.players.find((p) => p.id === id)!;
 const give = (s: State, id: string, ...l: number[]) => l.forEach((i) => { s.owned[i] = { by: id, level: 0, mort: false }; });
 const roll = (s: State, a: number, b: number, ...more: number[]) => { const l = [(a - 0.5) / 6, (b - 0.5) / 6, ...more]; act(s, current(s).id, { t: 'roll' }, 0, () => l.shift() ?? 0.5); };
@@ -117,7 +117,18 @@ describe('special boards', () => {
   });
   it('Lucky Wheel: taxes feed the jackpot and the wheel pays it', () => {
     const s = duel({ world: 'wheel' }), p = P(s, 'p1'); p.pos = 1; roll(s, 1, 2); expect(p.cash).toBe(1300); expect(s.jackpot).toBe(JACKPOT + 200);
-    s.phase = 'roll'; p.pos = at(s, 'spin') - 3; roll(s, 1, 2); expect(s.phase).toBe('spin'); act(s, 'p1', { t: 'spin' }, 0, () => pick(WHEEL.indexOf('jackpot'), WHEEL.length)); expect(p.cash).toBe(1700); expect(s.jackpot).toBe(JACKPOT);
+    s.phase = 'roll'; p.pos = at(s, 'spin') - 3; roll(s, 1, 2); expect(s.phase).toBe('spin'); act(s, 'p1', { t: 'spin' }, 0, () => pick(WHEEL.indexOf('jackpot'), WHEEL.length)); expect(p.cash).toBe(1300 + JACKPOT + 200); expect(s.jackpot).toBe(JACKPOT);
+  });
+  it('Lucky Wheel: every place does what it says', () => {
+    const on = (k: typeof WHEEL[number], make: (s: State) => void = () => {}) => { const s = duel({ world: 'wheel' }); make(s); s.phase = 'spin'; P(s, 'p1').pos = at(s, 'spin'); const l = [pick(WHEEL.indexOf(k), WHEEL.length)]; act(s, 'p1', { t: 'spin' }, 0, () => l.shift() ?? 0); return { s, p: P(s, 'p1'), q: P(s, 'p2') }; };
+    const g = board('wheel').groups[1], own = (n: number) => (s: State) => { give(s, 'p1', ...g); g.forEach((i) => { s.owned[i].level = n; }); };
+    expect(on('audit').p.cash).toBe(1350); expect(on('party').q.cash).toBe(1525); expect(on('start').p).toMatchObject({ pos: 0, cash: 1700 }); expect(on('jail').p.jail).toBe(1);
+    const a = on('street'); expect(Object.values(a.s.owned)).toEqual([{ by: 'p1', level: 0, mort: false }]); expect(a.p.cash).toBe(1500);
+    expect(on('house').p.cash).toBe(1600); const h = on('house', own(1)); expect(g.reduce((n, i) => n + h.s.owned[i].level, 0)).toBe(4); expect(h.p.cash).toBe(1500);
+    expect(on('storm').p.cash).toBe(1450); const w = on('storm', own(2)); expect(g.reduce((n, i) => n + w.s.owned[i].level, 0)).toBe(5); expect(w.p.cash).toBe(1500);
+    const b = on('again'); expect(b.p.cash).toBe(1600); expect(b.s.phase).toBe('spin'); const r2 = on('rob', (s) => { P(s, 'p2').cash = 90; }); expect([r2.p.cash, r2.q.cash]).toEqual([1590, 0]);
+    const c = on('carpet'); expect(c.s.phase).toBe('offer'); expect(board('wheel').squares[c.p.pos].kind).toBe('street');
+    const d = on('shield'); expect(d.p.shield).toBe(1); give(d.s, 'p2', g[0]); d.s.phase = 'roll'; d.p.pos = g[0] - 3; roll(d.s, 1, 2); expect(d.p.cash).toBe(1500); expect(d.p.shield).toBe(0);
   });
   it('Death Valley: digging doubles the gold or loses it', () => {
     const s = duel({ world: 'valley' }), p = P(s, 'p1'), m = at(s, 'mine'); p.pos = m - 3; roll(s, 1, 2); expect(s.phase).toBe('mine');
@@ -129,7 +140,7 @@ describe('special boards', () => {
 describe('showing moves', () => {
   it('records every move and waits while it is shown', () => {
     const s = duel(), p = P(s, 'p1'); p.pos = at(s, 'chance') - 3; roll(s, 1, 2, pick(CHANCE.findIndex(([k]) => k === 'jail'), CHANCE.length));
-    expect(s.moves.map((m) => [m.how, m.n, m.card?.k])).toEqual([['walk', 3, undefined], ['jump', 0, 'jail']]); expect(s.moves[1].to).toBe(board('classic').jail); expect(s.phase).toBe('end'); expect(s.deadline).toBe(40000 + showMs(s.moves, true, false)); expect(showMs(s.moves, true, false)).toBeGreaterThan(4000);
+    expect(s.moves.map((m) => [m.how, m.n, m.card?.k])).toEqual([['walk', 3, undefined], ['jump', 0, 'jail']]); expect(s.moves[1].to).toBe(board('classic').jail); expect(s.phase).toBe('end'); expect(s.deadline).toBe(60000 + showMs(s.moves, true, false)); expect(showMs(s.moves, true, false)).toBeGreaterThan(4000);
   });
   it('shows going back three squares as going back', () => { const s = duel(); P(s, 'p1').pos = at(s, 'chance') - 3; roll(s, 1, 2, pick(CHANCE.findIndex(([k]) => k === 'back'), CHANCE.length)); const m = s.moves[1]; expect([m.how, m.from - m.to]).toEqual(['back', 3]); });
 });
@@ -150,4 +161,35 @@ describe('ending early', () => {
   it('does not wait for computer players', () => { const s = lobby(3); act(s, 'p1', { t: 'start' }, 0, rng(3)); act(s, 'p1', { t: 'stop', on: true }, 0, rng(1)); expect(s.status).toBe('done'); });
 });
 
-it('nobody owns anything at the start, in quick and long games', () => { for (const mode of ['quick', 'long'] as const) { const s = lobby(4, { mode }); act(s, 'p1', { t: 'start' }, 0, rng(2)); expect(s.owned).toEqual({}); expect(s.players.every((p) => p.cash === 1500)).toBe(true); } });
+it('nobody owns anything at the start', () => { { const s = lobby(4); act(s, 'p1', { t: 'start' }, 0, rng(2)); expect(s.owned).toEqual({}); expect(s.players.every((p) => p.cash === 1500)).toBe(true); } });
+
+describe('house rules', () => {
+  const g = board('classic').groups[1], full = (o: Partial<State> = {}) => { const s = duel(o); give(s, 'p1', ...g); return s; };
+  it('doubles only the empty rent of a full set, when switched on', () => {
+    const s = full(); expect(rentAt(s, g[0])).toBe(12); s.owned[g[0]].level = 1; expect(rentAt(s, g[0])).toBe(30);
+    expect(rentAt(full({ rules: { ...RULES, double: false } }), g[0])).toBe(6);
+  });
+  it('keeps taxes and fines on the holiday square', () => {
+    const s = duel({ rules: { ...RULES, vacation: true } }), p = P(s, 'p1'); p.pos = at(s, 'tax') - 3; roll(s, 1, 2); expect([p.cash, s.pool]).toEqual([1300, 200]);
+    act(s, 'p1', { t: 'end' }, 0, rng(1)); const q = P(s, 'p2'); q.pos = at(s, 'holiday') - 3; roll(s, 1, 2); expect([q.cash, s.pool]).toEqual([1700, 0]);
+    const n = duel(); P(n, 'p1').pos = at(n, 'tax') - 3; roll(n, 1, 2); expect(n.pool).toBe(0);
+  });
+  it('leaves a street unsold when auctions are off', () => { const s = duel({ rules: { ...RULES, auction: false } }); roll(s, 1, 2); act(s, 'p1', { t: 'pass' }, 0, rng(1)); expect([s.auction, s.phase, s.owned[3]]).toEqual([null, 'end', undefined]); });
+  it('allows four houses on one street when even building is off', () => {
+    const s = full({ rules: { ...RULES, even: false } }); for (let k = 0; k < 4; k++) act(s, 'p1', { t: 'build', stop: g[0] }, 0, rng(1)); expect(s.owned[g[0]].level).toBe(4); act(s, 'p1', { t: 'sell', stop: g[0] }, 0, rng(1)); expect(s.owned[g[0]].level).toBe(3);
+    const e = full(); act(e, 'p1', { t: 'build', stop: g[0] }, 0, rng(1)); expect(() => act(e, 'p1', { t: 'build', stop: g[0] }, 0, rng(1))).toThrow('even');
+  });
+  it('lets only the host change them, before the start', () => { const s = lobby(2); join(s, 2, 'Bob'); act(s, 'p1', { t: 'set', rules: { auction: false } }, 0, rng(1)); expect(s.rules).toEqual({ ...RULES, auction: false }); expect(() => act(s, s.players.at(-1)!.id, { t: 'set', rules: { even: false } }, 0, rng(1))).toThrow('host'); });
+});
+describe('time', () => {
+  it('gives one minute for a whole move', () => {
+    const s = duel(); expect(s.deadline).toBe(60000); const l = [0.1, 0.3]; act(s, 'p1', { t: 'roll' }, 20000, () => l.shift() ?? 0.5); const seen = showMs(s.moves, true, false); expect(s.deadline).toBe(60000 + seen);
+    act(s, 'p1', { t: 'buy' }, 30000, rng(1)); expect(s.deadline).toBe(60000 + seen); act(s, 'p1', { t: 'end' }, 40000, rng(1)); expect(s.deadline).toBe(100000);
+  });
+  it('lets only the host pause, and no time is lost', () => {
+    const s = duel(); expect(() => act(s, 'p2', { t: 'pause', on: true }, 0, rng(1))).toThrow('host'); act(s, 'p1', { t: 'pause', on: true }, 10000, rng(1));
+    expect(nextAlarm(s, 10000)).toBe(null); tick(s, 9e6, rng(1)); expect(s.rolled).toBe(0); expect(() => act(s, 'p1', { t: 'roll' }, 20000, rng(1))).toThrow('paused');
+    act(s, 'p1', { t: 'pause', on: false }, 1010000, rng(1)); expect([s.paused, s.deadline]).toEqual([0, 1060000]);
+  });
+  it('gives the pause to somebody else when the host leaves', () => { const s = duel(); join(newState('X', {}), 1, 'x'); s.players.push({ ...P(s, 'p2'), id: 'p9', uid: 9 }); act(s, 'p1', { t: 'pause', on: true }, 1000, rng(1)); act(s, 'p1', { t: 'leave' }, 5000, rng(1)); expect(s.host).not.toBe('p1'); act(s, s.host, { t: 'pause', on: false }, 9000, rng(1)); expect(s.deadline).toBe(69000); });
+});

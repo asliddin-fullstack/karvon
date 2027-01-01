@@ -20,7 +20,13 @@ const widths = new Map<string, number>();
 const wide = (s: string) => { const known = widths.get(s); if (known) return known; pen ??= document.createElement('canvas').getContext('2d')!; pen.font = '700 11px "Source Serif 4", serif'; const x = Math.max(1, pen.measureText(s).width / 11); widths.set(s, x); return x; };
 function useFonts() { const [n, ready] = useState(0); useEffect(() => { void Promise.all(['Aa', 'Яя'].map((x) => document.fonts.load('700 20px "Source Serif 4"', x))).then(() => { widths.clear(); ready(1); }).catch(() => {}); }, []); return n; }
 
-export const Houses = ({ n }: { n: number }) => <>{n === 5 ? <em className="hotel" /> : Array.from({ length: n }, (_, k) => <em key={k} />)}</>;
+/** Small houses, or one hotel. There is always room for four, so they never run together. tall: one under the other. */
+export const Houses = ({ n, tall = false }: { n: number; tall?: boolean }) => {
+  if (!n) return null; const at = (k: number) => 0.3 + ((4 - n) / 2 + k) * 10.2;
+  return <svg className="built" viewBox={n === 5 ? '0 0 15 13' : tall ? '0 0 10.6 41' : '0 0 41 10.6'} role="img" aria-label={String(n)} strokeWidth=".7" strokeLinejoin="round" stroke="#22150e">{n === 5
+    ? <><path fill="#c23a2c" d="M1.8 4.2h11.4v8.300H1.800z" /><path fill="#7d1f17" d="M.8 4.200L7.500.7l6.700 3.500z" /><path stroke="none" fill="#fff3d6" d="M3.400 5.600h1.700v1.800H3.400zM6.650 5.600h1.700v1.800h-1.700zM9.900 5.600h1.700v1.800H9.900zM3.400 8.700h1.700v1.800H3.400zM9.900 8.700h1.700v1.800H9.900zM6.500 9h2v3.200h-2z" /></>
+    : Array.from({ length: n }, (_, k) => <g key={k} transform={tall ? `translate(.3 ${at(k)})` : `translate(${at(k)} .3)`}><path fill="#fff6e0" d="M1.300 4.500h7.400v5H1.300z" /><path fill="#2f8a55" d="M.4 5L5 .5 9.600 5z" /><path stroke="none" fill="#22150e" d="M4.100 6.400h1.800v3.100H4.100z" /></g>)}</svg>;
+};
 
 
 type Player = View['players'][number];
@@ -58,8 +64,8 @@ const Squares = memo(function Squares({ v, here, goal, pick, name }: S) {
     const [x, y, side] = cell(b, q.i), corner = ['start', 'jail', 'holiday', 'gojail'].includes(q.kind), flat = side === 't' || side === 'b', o = v.owned[q.i], own = o && v.players.find((p) => p.id === o.by), label = name(q), priced = q.price > 0;
     const text = q.kind === 'street' || !priced ? label : '$' + q.price, w = flat || corner ? Math.max(...text.split(/[ -]/).map(wide)) : wide(text);
     return <button key={q.i} onClick={() => pick(q.i)} aria-label={label} className={`q ${side}${corner ? ' co' : ''}${q.kind === 'street' ? '' : ' sp'}${o?.mort ? ' mort' : ''}${here === q.i ? ' here' : ''}${goal === q.i ? ' goal' : ''}`} style={{ gridColumn: x + 1, gridRow: y + 1, '--g': GROUP[q.group], '--own': own && COLORS[own.color], '--w': w } as CSSProperties}>
-      {own && <u />}{q.kind === 'street' && <s>{o && (hasWonder(v as unknown as State, o.by, q.group) ? <i>★</i> : null)}{o && <Houses n={o.level} />}</s>}
-      <p>{q.kind !== 'street' && !corner && <Sign k={q.kind} />}<b>{text}</b>{q.kind === 'street' && <small>${q.price}</small>}</p>{own && <strong />}</button>;
+      {own && <u />}{q.kind === 'street' && <s>{o && (hasWonder(v as unknown as State, o.by, q.group) ? <i>★</i> : null)}{o && <Houses n={o.level} tall={!flat} />}</s>}
+      <p>{q.kind !== 'street' && !corner && <Sign k={q.kind} />}<b>{text}</b>{q.kind === 'street' && <small>${q.price}</small>}{q.kind === 'holiday' && v.rules.vacation && <small>${v.pool}</small>}</p>{own && !o.level && <strong />}</button>;
   })}</>;
 }, (a, b) => a.v === b.v && a.here === b.here && a.goal === b.goal && a.lang === b.lang && a.fonts === b.fonts);
 

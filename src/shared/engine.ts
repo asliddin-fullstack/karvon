@@ -2,14 +2,26 @@ import { board, canOwn, houseCost, MAX_PLAYERS, rentTable, WORLDS, type World } 
 import { showMs, type Move } from './pace';
 
 /** jail: 0 when free, otherwise 1 to 3, the try that comes next. cards: "leave jail free" cards. */
-export interface Player { id: string; uid?: number; name: string; bot: boolean; color: number; cash: number; pos: number; out: boolean; jail: number; cards: number; away: boolean; misses: number; place: number }
+export interface Player { id: string; uid?: number; name: string; bot: boolean; color: number; cash: number; pos: number; out: boolean; jail: number; cards: number; /** Rents that will not have to be paid: a prize of the lucky wheel. */ shield?: number; away: boolean; misses: number; place: number }
 export interface Trade { id: number; from: string; to: string; giveCash: number; getCash: number; give: number[]; get: number[]; until: number }
 export interface LogItem { n: number; k: string; p?: string; q?: string; s?: number; v?: number }
+/** What the lucky wheel gave to p. v: money, s: a square, q: another player. */
+export interface Prize { k: string; n: number; p: string; v?: number; s?: number; q?: string }
 /** level: 0 to 4 houses, 5 is a hotel. */
 export interface Deed { by: string; level: number; mort: boolean }
 export type Phase = 'roll' | 'offer' | 'auction' | 'debt' | 'fly' | 'spin' | 'mine' | 'end';
+/** What the host can switch on and off. double: an empty street of a full set costs twice the rent. vacation: taxes and fines wait on the holiday square for whoever lands there. auction: a street nobody bought is auctioned. even: houses go up evenly in a set. */
+export interface Rules { double: boolean; vacation: boolean; auction: boolean; even: boolean }
+export const RULES: Rules = { double: true, vacation: false, auction: true, even: true };
+export const asRules = (x: unknown, old: Rules = RULES): Rules => { const r = { ...old }; for (const k of Object.keys(RULES) as (keyof Rules)[]) { const v = (x as Partial<Rules> | null | undefined)?.[k]; if (typeof v === 'boolean') r[k] = v; } return r; };
 export interface State {
-  code: string; game: string; host: string; world: World; mode: 'quick' | 'long'; open: boolean;
+  code: string; game: string; host: string; world: World; rules: Rules; open: boolean;
+  /** Money waiting on the holiday square. */
+  pool: number;
+  /** When the host stopped the clock; 0 while the game goes on. */
+  paused: number;
+  /** When the current move has to be over. */
+  clock: number;
   status: 'lobby' | 'play' | 'done'; players: Player[]; next: number; turn: number; turnNo: number; round: number;
   /** People who want to stop now. When everybody still playing agrees, the richest player wins. */
   stop: string[];
@@ -21,26 +33,26 @@ export interface State {
   debt: { n: number; to: string | null; move: number } | null;
   card: { k: string; v: number; p: string; n: number } | null;
   trades: Trade[]; log: LogItem[]; logN: number; doubles: number; again: boolean;
-  wonders: number[]; jackpot: number; mine: { pot: number; digs: number } | null; spun: { k: string; n: number } | null;
+  wonders: number[]; jackpot: number; mine: { pot: number; digs: number } | null; spun: Prize | null;
   /** The last moves of the figures, so that screens can show them one by one. */
   moves: Move[]; moveN: number;
 }
 export type Action =
-  | { t: 'addBot' } | { t: 'kick'; id: string } | { t: 'set'; world?: World; mode?: 'quick' | 'long'; open?: boolean } | { t: 'start' } | { t: 'figure'; c: number }
+  | { t: 'addBot' } | { t: 'kick'; id: string } | { t: 'set'; world?: World; rules?: Partial<Rules>; open?: boolean } | { t: 'start' } | { t: 'figure'; c: number }
   | { t: 'roll' } | { t: 'bail' } | { t: 'card' } | { t: 'buy' } | { t: 'pass' } | { t: 'bid'; n: number } | { t: 'settle' } | { t: 'raise' } | { t: 'giveUp' }
   | { t: 'build'; stop: number } | { t: 'sell'; stop: number } | { t: 'mortgage'; stop: number } | { t: 'redeem'; stop: number } | { t: 'wonder'; g: number }
-  | { t: 'fly'; to: number } | { t: 'spin' } | { t: 'dig' } | { t: 'take' } | { t: 'end' } | { t: 'leave' } | { t: 'stop'; on: boolean }
+  | { t: 'fly'; to: number } | { t: 'spin' } | { t: 'dig' } | { t: 'take' } | { t: 'end' } | { t: 'leave' } | { t: 'stop'; on: boolean } | { t: 'pause'; on: boolean }
   | { t: 'trade'; to: string; giveCash: number; getCash: number; give: number[]; get: number[] } | { t: 'accept'; id: number } | { t: 'reject'; id: number };
 
 export type Rng = () => number;
 export class RuleError extends Error {}
 const fail = (m: string): never => { throw new RuleError(m); };
 export const FIGURES = 16;
-export const START_CASH = 1500, SALARY = 200, BAIL = 50, HOTEL = 5, TRADE_MS = 45000, JACKPOT = 200, MAX_DIGS = 5;
+export const START_CASH = 1500, SALARY = 200, BAIL = 50, HOTEL = 5, TRADE_MS = 45000, JACKPOT = 300, MAX_DIGS = 5;
 const BOTS = ['Sarbon', 'Vega', 'Zarina', 'Orion', 'Barlos', 'Lyra', 'Navroʻz', 'Altair', 'Humo', 'Rigel', 'Lola', 'Mira', 'Temur', 'Nova'];
 
-export const newState = (code: string, o: Partial<Pick<State, 'world' | 'mode' | 'open'>>): State => ({
-  code, game: '', host: '', world: o.world ?? 'classic', mode: o.mode ?? 'quick', open: o.open ?? false,
+export const newState = (code: string, o: Partial<Pick<State, 'world' | 'rules' | 'open'>>): State => ({
+  code, game: '', host: '', world: o.world ?? 'classic', rules: asRules(o.rules), pool: 0, paused: 0, clock: 0, open: o.open ?? false,
   status: 'lobby', players: [], next: 1, turn: 0, turnNo: 0, round: 1, stop: [], phase: 'roll', dice: [1, 1], rolled: 0, deadline: 0, owned: {}, auction: null, debt: null, card: null,
   trades: [], log: [], logN: 0, doubles: 0, again: false, wonders: [], jackpot: JACKPOT, mine: null, spun: null, moves: [], moveN: 0,
 });
@@ -67,15 +79,15 @@ export function rentAt(s: State, i: number, level = s.owned[i]?.level ?? 0): num
   const q = sq(s, i), o = s.owned[i]; if (!o || o.mort) return 0;
   if (q.kind === 'air') return AIR_RENT[airports(s, o.by).length];
   if (q.kind !== 'street') return utilRate(s, o.by) * (s.dice[0] + s.dice[1]);
-  const base = rentTable(q.price)[level] * (level === 0 && fullSet(s, o.by, q.group) ? 2 : 1);
+  const base = rentTable(q.price)[level] * (level === 0 && s.rules.double && fullSet(s, o.by, q.group) ? 2 : 1);
   return base * (hasWonder(s, o.by, q.group) ? 2 : 1);
 }
 export const costAt = (s: State, i: number) => houseCost(sq(s, i).group);
 export const wonderCost = (g: number) => houseCost(g) * 3;
 export const mortgageOf = (s: State, i: number) => sq(s, i).price / 2;
 export const redeemCost = (s: State, i: number) => Math.ceil(mortgageOf(s, i) * 1.1);
-export const canBuild = (s: State, id: string, i: number) => { const o = s.owned[i], l = setOf(s, i); return o?.by === id && sq(s, i).kind === 'street' && o.level < HOTEL && fullSet(s, id, sq(s, i).group) && l.every((j) => !s.owned[j].mort && s.owned[j].level >= o.level); };
-export const canSell = (s: State, id: string, i: number) => { const o = s.owned[i]; return o?.by === id && o.level > 0 && setOf(s, i).every((j) => s.owned[j].level <= o.level); };
+export const canBuild = (s: State, id: string, i: number) => { const o = s.owned[i], l = setOf(s, i); return o?.by === id && sq(s, i).kind === 'street' && o.level < HOTEL && fullSet(s, id, sq(s, i).group) && l.every((j) => !s.owned[j].mort && (!s.rules.even || s.owned[j].level >= o.level)); };
+export const canSell = (s: State, id: string, i: number) => { const o = s.owned[i]; return o?.by === id && o.level > 0 && (!s.rules.even || setOf(s, i).every((j) => s.owned[j].level <= o.level)); };
 /** Streets with houses anywhere in their set can't be mortgaged or traded. */
 const bare = (s: State, i: number) => setOf(s, i).every((j) => !s.owned[j]?.level);
 export const canMortgage = (s: State, id: string, i: number) => s.owned[i]?.by === id && !s.owned[i].mort && bare(s, i);
@@ -113,21 +125,27 @@ function start(s: State, now: number, r: Rng) {
   const mix = <T>(l: T[]) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   mix(s.players);
   s.status = 'play'; s.game = `${s.code}-${now}`; s.round = 1; s.turn = 0; s.turnNo = 1; s.stop = [];
-  log(s, 'start'); setPhase(s, 'roll', now);
+  log(s, 'start'); fresh(s, now); setPhase(s, 'roll', now);
 }
 
 // ---- turns ----
-const TIME: Record<Phase, number> = { roll: 25, offer: 25, auction: 10, debt: 45, fly: 15, spin: 15, mine: 15, end: 20 };
+/** One move, from the throw to the end of it, takes up to a minute. Somebody who used it all still gets a moment for a decision that has just come up, and a new minute to find money for a debt. */
+export const MOVE_MS = 60000, MOMENT = 10000;
+const fresh = (s: State, now: number) => { s.clock = now + MOVE_MS; };
 function setPhase(s: State, ph: Phase, now: number) {
-  s.phase = ph;
-  s.deadline = now + (auto(current(s)) ? (ph === 'end' ? 1200 : ph === 'roll' ? 500 : 1500) : TIME[ph] * 1000 * (s.mode === 'long' ? 2 : 1));
+  s.phase = ph; if (ph === 'debt') fresh(s, now);
+  s.deadline = auto(current(s)) ? now + (ph === 'end' ? 1200 : ph === 'roll' ? 500 : 1500) : Math.max(s.clock, now + MOMENT);
+}
+/** Moves every clock, for example after a pause. */
+export function shift(s: State, ms: number) {
+  s.deadline += ms; s.clock += ms; if (s.auction) { s.auction.ends += ms; s.auction.botAt += ms; } for (const t of s.trades) t.until += ms;
 }
 /** After everything on a square is settled: doubles give another throw, otherwise the turn can end. */
 function settled(s: State, now: number) {
   if (s.status !== 'play') return;
   const p = current(s);
   if (p.out) return nextTurn(s, now);
-  if (s.again && !p.jail) { s.again = false; return setPhase(s, 'roll', now); }
+  if (s.again && !p.jail) { s.again = false; fresh(s, now); return setPhase(s, 'roll', now); }
   setPhase(s, 'end', now);
 }
 function nextTurn(s: State, now: number) {
@@ -135,12 +153,12 @@ function nextTurn(s: State, now: number) {
   s.again = false; s.doubles = 0; s.debt = null; s.mine = null;
   for (let guard = 0; guard <= s.players.length; guard++) {
     if (++s.turn >= s.players.length) { s.turn = 0; s.round++; }
-    if (!current(s).out) { s.turnNo++; return setPhase(s, 'roll', now); }
+    if (!current(s).out) { s.turnNo++; fresh(s, now); return setPhase(s, 'roll', now); }
   }
 }
 function finishIfDone(s: State) { if (alive(s).length <= 1) { finish(s); return true; } return false; }
 function finish(s: State) {
-  s.stop = []; s.status = 'done'; s.auction = null; s.debt = null; s.mine = null; s.trades = []; s.deadline = 0;
+  s.stop = []; s.paused = 0; s.status = 'done'; s.auction = null; s.debt = null; s.mine = null; s.trades = []; s.deadline = 0;
   alive(s).sort((a, b) => worth(s, b.id) - worth(s, a.id)).forEach((p, i) => { p.place = i + 1; });
   log(s, 'win', { p: s.players.find((p) => p.place === 1)?.id });
 }
@@ -156,6 +174,7 @@ function pay(s: State, n: number, to: string | null, now: number, move = 0): boo
 function hand(s: State, p: Player, n: number, to: string | null) {
   if (to === 'all') { const l = alive(s).filter((q) => q !== p); l.forEach((q) => { q.cash += Math.floor(n / l.length); }); }
   else if (to) { const q = s.players.find((x) => x.id === to && !x.out); if (q) q.cash += n; }
+  else if (s.rules.vacation) s.pool += n;
   else if (s.world === 'wheel') s.jackpot += n; // taxes and fines feed the wheel
 }
 function sellHouse(s: State, p: Player, i: number) { s.owned[i].level--; p.cash += costAt(s, i) / 2; }
@@ -180,7 +199,7 @@ function knockOut(s: State, p: Player, to: string | null = null) {
     s.owned[i] = { by: heir.id, level: 0, mort: s.owned[i].mort };
   }
   if (heir) { heir.cash += p.cash; heir.cards += p.cards; }
-  p.cash = 0; p.cards = 0; p.jail = 0;
+  p.cash = 0; p.cards = 0; p.shield = 0; p.jail = 0;
   s.wonders = s.wonders.filter((g) => board(s.world).groups[g].every((i) => s.owned[i])); // nobody keeps up a wonder in ruins
   s.trades = s.trades.filter((t) => t.from !== p.id && t.to !== p.id);
   log(s, 'out', { p: p.id });
@@ -200,8 +219,29 @@ const ahead = (s: State, from: number, ok: (i: number) => boolean) => { const n 
 /** Cards: [name, amount]. The texts are in the app. */
 export const CHANCE = [['start', 0], ['jail', 0], ['back', 3], ['gain', 50], ['gain2', 150], ['fine', 15], ['airport', 0], ['repair', 25], ['free', 0], ['each', 25], ['top', 0], ['first', 0]] as const;
 export const TREASURE = [['bank', 200], ['inherit', 100], ['sale', 50], ['prize', 10], ['refund', 20], ['doctor', 50], ['school', 100], ['birthday', 10], ['free', 0], ['jail', 0], ['start', 0], ['street', 40]] as const;
-/** The eight places on the lucky wheel. */
-export const WHEEL = ['w50', 'l50', 'w100', 'free', 'w200', 'l100', 'start', 'jackpot'] as const;
+/** The twelve places on the lucky wheel, clockwise. */
+export const WHEEL = ['jackpot', 'audit', 'street', 'start', 'party', 'house', 'shield', 'jail', 'carpet', 'again', 'storm', 'rob'] as const;
+function spin(s: State, now: number, r: Rng) {
+  const p = current(s), k = WHEEL[Math.floor(r() * WHEEL.length)], others = alive(s).filter((q) => q !== p), squares = board(s.world).squares, one = <T>(l: T[]): T | undefined => l[Math.floor(r() * l.length)];
+  const dear = (l: number[]) => l.sort((a, b) => costAt(s, b) - costAt(s, a) || b - a)[0], free = (i: number) => squares[i].kind === 'street' && !s.owned[i];
+  // a prize that is not possible now has a smaller one in its place, with a 0 after its name
+  const say = (x: Omit<Prize, 'k' | 'n' | 'p'> = {}, name: string = k) => { log(s, 'w_' + name, { p: p.id, ...x }); s.spun = { k: name, n: s.logN, p: p.id, ...x }; };
+  switch (k) {
+    case 'jackpot': say({ v: s.jackpot }); p.cash += s.jackpot; s.jackpot = JACKPOT; break;
+    case 'audit': { const v = Math.max(20, Math.round(p.cash / 100) * 10); say({ v }); if (!pay(s, v, null, now)) return; break; }
+    case 'street': { const i = one(squares.filter((q) => free(q.i)).map((q) => q.i)); if (i === undefined) { say({ v: 150 }, 'street0'); p.cash += 150; } else { say({ s: i }); s.owned[i] = { by: p.id, level: 0, mort: false }; } break; }
+    case 'start': say(); walk(s, p, squares.length - p.pos); break;
+    case 'party': { const v = 25 * others.length; say({ v }); if (!pay(s, v, 'all', now)) return; break; }
+    case 'house': { const i = dear(stopsOf(s, p.id).filter((x) => canBuild(s, p.id, x))); if (i === undefined) { say({ v: 100 }, 'house0'); p.cash += 100; } else { say({ s: i }); s.owned[i].level++; } break; }
+    case 'shield': say(); p.shield = (p.shield ?? 0) + 1; break;
+    case 'jail': say(); toJail(s, p); break;
+    case 'carpet': { const n = ahead(s, p.pos, free); say({}, n ? k : 'carpet0'); walk(s, p, n || squares.length - p.pos); return n ? land(s, now, r, 1) : settled(s, now); }
+    case 'again': say({ v: 100 }); p.cash += 100; return setPhase(s, 'spin', now);
+    case 'storm': { const i = dear(stopsOf(s, p.id).filter((x) => canSell(s, p.id, x))); if (i === undefined) { say({ v: 50 }, 'storm0'); if (!pay(s, 50, null, now)) return; } else { say({ s: i }); s.owned[i].level--; } break; }
+    case 'rob': { const q = others.sort((a, b) => b.cash - a.cash)[0], v = Math.min(150, q.cash); say({ v, q: q.id }); q.cash -= v; p.cash += v; break; }
+  }
+  settled(s, now);
+}
 
 function draw(s: State, kind: 'chance' | 'treasure', now: number, r: Rng, depth: number) {
   const p = current(s), deck = kind === 'chance' ? CHANCE : TREASURE, [k, v] = deck[Math.floor(r() * deck.length)], others = alive(s).filter((q) => q !== p), n = board(s.world).squares.length;
@@ -231,11 +271,13 @@ function land(s: State, now: number, r: Rng, depth = 0): void {
   if ((q.kind === 'chance' || q.kind === 'treasure') && depth < 3) return draw(s, q.kind, now, r, depth);
   if (q.kind === 'spin') return setPhase(s, 'spin', now);
   if (q.kind === 'mine') { s.mine = { pot: 40, digs: 0 }; return setPhase(s, 'mine', now); }
+  if (q.kind === 'holiday' && s.pool) { p.cash += s.pool; log(s, 'vacation', { p: p.id, v: s.pool }); s.pool = 0; }
   if (q.kind === 'tax') { const v = taxAt(s, q.i); log(s, 'tax', { p: p.id, v }); if (!pay(s, v, null, now)) return; }
   if (canOwn(q)) {
     const o = s.owned[q.i];
     if (!o) return setPhase(s, 'offer', now);
     if (o.by === p.id) { if (canFly(s)) return setPhase(s, 'fly', now); }
+    else if (!o.mort && p.shield) { p.shield--; log(s, 'shielded', { p: p.id, s: q.i }); }
     else if (!o.mort) { const v = rentAt(s, q.i); log(s, 'rent', { p: p.id, q: o.by, s: q.i, v }); if (!pay(s, v, o.by, now)) return; }
   }
   settled(s, now);
@@ -252,7 +294,7 @@ function openAuction(s: State, now: number) {
   log(s, 'auction', { s: s.auction.stop });
 }
 function closeAuction(s: State, now: number) {
-  const a = s.auction!; s.auction = null;
+  const a = s.auction!; s.auction = null; s.clock = Math.max(s.clock, now + MOMENT);
   const w = a.by ? s.players.find((p) => p.id === a.by && !p.out) : undefined;
   if (w) { w.cash -= a.bid; s.owned[a.stop] = { by: w.id, level: 0, mort: false }; log(s, 'won', { p: w.id, s: a.stop, v: a.bid }); } else log(s, 'nobid', { s: a.stop });
   settled(s, now);
@@ -274,7 +316,7 @@ export function act(s: State, id: string, a: Action, now: number, r: Rng): void 
   const { rolled, moveN } = s, spun = s.spun?.n;
   perform(s, id, a, now, r);
   const deciding = voters(s); if (s.status === 'play' && deciding.length && deciding.every((p) => s.stop.includes(p.id))) return finish(s);
-  if (s.status === 'play' && !s.auction) s.deadline += showMs(s.moves.filter((m) => m.id > moveN), s.rolled !== rolled, !!s.spun && s.spun.n !== spun);
+  if (s.status === 'play' && !s.auction) { const ms = showMs(s.moves.filter((m) => m.id > moveN), s.rolled !== rolled, !!s.spun && s.spun.n !== spun); s.deadline += ms; s.clock += ms; }
 }
 function perform(s: State, id: string, a: Action, now: number, r: Rng): void {
   const me = find(s, id);
@@ -294,16 +336,25 @@ function perform(s: State, id: string, a: Action, now: number, r: Rng): void {
     if (a.t === 'kick') { if (a.id === id) fail('host'); find(s, a.id); return leaveLobby(s, a.id); }
     if (a.t === 'set') {
       if (a.world && WORLDS.includes(a.world)) { if (s.players.length > MAX_PLAYERS[a.world]) fail('full'); s.world = a.world; }
-      if (a.mode === 'quick' || a.mode === 'long') s.mode = a.mode;
+      if (a.rules) s.rules = asRules(a.rules, s.rules);
       if (typeof a.open === 'boolean') s.open = a.open;
       return;
     }
     if (a.t === 'start') return start(s, now, r);
     fail('phase');
   }
-  if (s.status !== 'play' || me.out) fail('phase');
+  if (s.status !== 'play') fail('phase');
+  if (a.t === 'pause') { // the host can do this even after losing
+    if (s.host !== id) fail('host');
+    if (a.on === !!s.paused) return;
+    if (s.paused) shift(s, now - s.paused);
+    s.paused = a.on ? now : 0; log(s, a.on ? 'pause' : 'resume', { p: id }); return;
+  }
+  if (me.out) fail('phase');
+  if (s.paused) { if (a.t !== 'leave' && a.t !== 'stop') fail('paused'); shift(s, now - s.paused); s.paused = now; }
   if (a.t === 'leave') {
     const mine = current(s) === me; knockOut(s, me);
+    if (s.host === id) { s.host = (voters(s)[0] ?? alive(s).find((p) => !p.bot))?.id ?? ''; if (!s.host) s.paused = 0; }
     if (s.auction?.by === id) { s.auction.by = null; s.auction.bid = 0; }
     if (!finishIfDone(s) && mine && !s.auction) nextTurn(s, now);
     return;
@@ -337,7 +388,6 @@ function perform(s: State, id: string, a: Action, now: number, r: Rng): void {
   if (current(s) !== me) fail('turn');
   const need = (...ph: Phase[]) => { if (!ph.includes(s.phase)) fail('phase'); };
   const spend = (n: number) => { if (me.cash < n) fail('cash'); me.cash -= n; };
-  const longer = () => { if (!auto(me)) s.deadline = Math.max(s.deadline, now + 12000); }; // time to think while building
   switch (a.t) {
     case 'bail': need('roll'); if (!me.jail) fail('phase'); spend(BAIL); hand(s, me, BAIL, null); me.jail = 0; log(s, 'bail', { p: id, v: BAIL }); return setPhase(s, 'roll', now);
     case 'card': need('roll'); if (!me.jail || !me.cards) fail('phase'); me.cards--; me.jail = 0; log(s, 'usecard', { p: id }); return setPhase(s, 'roll', now);
@@ -355,33 +405,25 @@ function perform(s: State, id: string, a: Action, now: number, r: Rng): void {
       walk(s, me, n); return land(s, now, r);
     }
     case 'buy': { need('offer'); const q = sq(s, me.pos); spend(q.price); s.owned[q.i] = { by: id, level: 0, mort: false }; log(s, 'buy', { p: id, s: q.i, v: q.price }); return settled(s, now); }
-    case 'pass': need('offer'); return openAuction(s, now);
-    case 'raise': need('debt'); raise(s, me, s.debt!.n); return longer();
+    case 'pass': need('offer'); return s.rules.auction ? openAuction(s, now) : settled(s, now);
+    case 'raise': need('debt'); raise(s, me, s.debt!.n); return;
     case 'settle': {
       need('debt'); const d = s.debt!; spend(d.n); s.debt = null; hand(s, me, d.n, d.to);
       if (d.move) { walk(s, me, d.move); return land(s, now, r); }
       return settled(s, now);
     }
     case 'giveUp': { need('debt'); const d = s.debt!; s.debt = null; knockOut(s, me, d.to); return nextTurn(s, now); }
-    case 'build': need('roll', 'end'); if (!canBuild(s, id, a.stop)) fail('even'); spend(costAt(s, a.stop)); s.owned[a.stop].level++; log(s, s.owned[a.stop].level === HOTEL ? 'hotel' : 'house', { p: id, s: a.stop }); return longer();
-    case 'sell': need('roll', 'end', 'debt', 'offer'); if (!canSell(s, id, a.stop)) fail('even'); sellHouse(s, me, a.stop); log(s, 'sell', { p: id, s: a.stop }); return longer();
-    case 'mortgage': need('roll', 'end', 'debt', 'offer'); if (!canMortgage(s, id, a.stop)) fail('houses'); s.owned[a.stop].mort = true; me.cash += mortgageOf(s, a.stop); log(s, 'mortgage', { p: id, s: a.stop }); return longer();
-    case 'redeem': need('roll', 'end'); if (s.owned[a.stop]?.by !== id || !s.owned[a.stop].mort) fail('phase'); spend(redeemCost(s, a.stop)); s.owned[a.stop].mort = false; log(s, 'redeem', { p: id, s: a.stop }); return longer();
-    case 'wonder': need('roll', 'end'); if (!canWonder(s, id, a.g)) fail('phase'); spend(wonderCost(a.g)); s.wonders.push(a.g); log(s, 'wonder', { p: id, v: a.g }); return longer();
+    case 'build': need('roll', 'end'); if (!canBuild(s, id, a.stop)) fail('even'); spend(costAt(s, a.stop)); s.owned[a.stop].level++; log(s, s.owned[a.stop].level === HOTEL ? 'hotel' : 'house', { p: id, s: a.stop }); return;
+    case 'sell': need('roll', 'end', 'debt', 'offer'); if (!canSell(s, id, a.stop)) fail('even'); sellHouse(s, me, a.stop); log(s, 'sell', { p: id, s: a.stop }); return;
+    case 'mortgage': need('roll', 'end', 'debt', 'offer'); if (!canMortgage(s, id, a.stop)) fail('houses'); s.owned[a.stop].mort = true; me.cash += mortgageOf(s, a.stop); log(s, 'mortgage', { p: id, s: a.stop }); return;
+    case 'redeem': need('roll', 'end'); if (s.owned[a.stop]?.by !== id || !s.owned[a.stop].mort) fail('phase'); spend(redeemCost(s, a.stop)); s.owned[a.stop].mort = false; log(s, 'redeem', { p: id, s: a.stop }); return;
+    case 'wonder': need('roll', 'end'); if (!canWonder(s, id, a.g)) fail('phase'); spend(wonderCost(a.g)); s.wonders.push(a.g); log(s, 'wonder', { p: id, v: a.g }); return;
     case 'fly': {
       need('fly');
       if (a.to !== me.pos) { if (!airports(s, id).includes(a.to)) fail('phase'); const from = me.pos; me.pos = a.to; note(s, me, from, 'jump', 0, null); log(s, 'fly', { p: id, s: a.to }); }
       return settled(s, now);
     }
-    case 'spin': {
-      need('spin'); const k = WHEEL[Math.floor(r() * WHEEL.length)], v = k === 'jackpot' ? s.jackpot : +k.slice(1) || 0;
-      log(s, 'w_' + k[0] + (v && k !== 'jackpot' ? '' : k.slice(1)), { p: id, v }); s.spun = { k, n: s.logN };
-      if (k === 'start') { walk(s, me, board(s.world).squares.length - me.pos); return settled(s, now); }
-      if (k === 'free') me.cards++;
-      if (k === 'jackpot') { me.cash += v; s.jackpot = JACKPOT; } else if (k[0] === 'w') me.cash += v;
-      if (k[0] === 'l' && !pay(s, v, null, now)) return;
-      return settled(s, now);
-    }
+    case 'spin': need('spin'); return spin(s, now, r);
     case 'dig': {
       need('mine'); const m = s.mine!; if (m.digs >= MAX_DIGS) fail('phase');
       if (r() * 100 < mineRisk(m.digs)) { log(s, 'cave', { p: id, v: m.pot }); s.mine = null; return settled(s, now); }
@@ -452,7 +494,7 @@ function autoAct(s: State, now: number, r: Rng) {
 }
 /** Moves the clock: time-outs, computer players, auctions and expired trades. */
 export function tick(s: State, now: number, r: Rng): void {
-  if (s.status !== 'play') return;
+  if (s.status !== 'play' || s.paused) return;
   s.trades = s.trades.filter((t) => t.until > now);
   for (const t of [...s.trades]) {
     const q = find(s, t.to);
@@ -474,7 +516,7 @@ export function tick(s: State, now: number, r: Rng): void {
   autoAct(s, now, r);
 }
 export function nextAlarm(s: State, now: number): number | null {
-  if (s.status !== 'play') return null;
+  if (s.status !== 'play' || s.paused) return null;
   const t = [s.auction ? Math.min(s.auction.botAt, s.auction.ends) : s.deadline];
   for (const x of s.trades) t.push(auto(find(s, x.to)) && !s.auction ? Math.max(now + 200, x.until - TRADE_MS + 2000) : x.until);
   return Math.max(now + 50, Math.min(...t));

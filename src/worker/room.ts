@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { MAX_PLAYERS, WORLDS } from '../shared/boards';
-import { act, current, join, newState, nextAlarm, RuleError, tick, worth, type Action, type State } from '../shared/engine';
+import { act, asRules, current, join, newState, nextAlarm, RuleError, shift, tick, worth, type Action, type State } from '../shared/engine';
 import { PHRASES, REACTIONS } from '../shared/chat';
 import { whoIs } from './auth';
 import type { Env } from './env';
@@ -18,12 +18,12 @@ export class Room extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(async () => {
       this.s = (await ctx.storage.get<State>('s')) ?? null;
       if (this.s && !WORLDS.includes(this.s.world)) { this.s = null; await ctx.storage.deleteAll(); } // a room from the old game
-      if (this.s) { this.s.moves ??= []; this.s.moveN ??= 0; this.s.stop ??= []; }
+      if (this.s) { this.s.moves ??= []; this.s.moveN ??= 0; this.s.stop ??= []; this.s.rules = asRules(this.s.rules); this.s.pool ??= 0; this.s.paused ??= 0; this.s.clock ??= this.s.deadline; }
     });
   }
 
   /** Called by the Worker when somebody creates a room. False when the code is taken. */
-  async create(code: string, o: Partial<Pick<State, 'world' | 'mode' | 'open'>>, origin: string): Promise<boolean> {
+  async create(code: string, o: Partial<Pick<State, 'world' | 'rules' | 'open'>>, origin: string): Promise<boolean> {
     if (this.s) return false;
     this.s = newState(code, o);
     await this.ctx.storage.put('origin', origin);
@@ -89,7 +89,9 @@ export class Room extends DurableObject<Env> {
       if (!me) return err('phase');
       me.misses = 0; me.away = false;
       const next = structuredClone(s); // a refused action leaves the game untouched
-      act(next, tag.id, m as Action, Date.now(), rng);
+      // only the host stops the game, but if the host is gone anybody can let it go on
+      const by = m.t === 'pause' && m.on === false && me.id !== s.host && !this.socketsOf(s.host).length ? s.host : tag.id;
+      act(next, by, m as Action, Date.now(), rng);
       this.s = next;
       if (m.t === 'leave') { ws.serializeAttachment({}); this.sendVoice(); ws.send(JSON.stringify({ t: 'left' })); }
       if (m.t === 'kick') for (const w of this.socketsOf(String(m.id))) { w.send(JSON.stringify({ t: 'left', kicked: true })); w.close(4003); }
@@ -126,9 +128,9 @@ export class Room extends DurableObject<Env> {
 
   /** Somebody came back to a paused game: every clock goes on from now. */
   private wake() {
-    const s = this.s!, now = Date.now(); s.quiet = undefined; if (s.status !== 'play') return;
+    const s = this.s!, now = Date.now(); s.quiet = undefined; if (s.status !== 'play' || s.paused) return;
     const late = now - (s.auction ? s.auction.ends : s.deadline) + 5000; if (late < 15000) return;
-    s.deadline += late; if (s.auction) { s.auction.ends += late; s.auction.botAt += late; } for (const t of s.trades) t.until += late;
+    shift(s, late);
   }
   private async lines() { return (await this.ctx.storage.get<ChatLine[]>('chat')) ?? []; }
   private sendVoice() {
@@ -166,20 +168,20 @@ export class Room extends DurableObject<Env> {
   private listed = '';
   private async list() {
     const s = this.s!, humans = s.players.filter((p) => !p.bot).length, show = s.open && s.status === 'lobby' && humans > 0;
-    const key = JSON.stringify([show, s.host, s.world, s.mode, s.players.length, Math.floor(Date.now() / 600000)]);
+    const key = JSON.stringify([show, s.host, s.world, s.players.length, Math.floor(Date.now() / 600000)]);
     if (key === this.listed) return;
     this.listed = key;
     const host = s.players.find((p) => p.id === s.host)?.name ?? '';
     try {
       await (show
-        ? this.env.DB.prepare('INSERT OR REPLACE INTO rooms (code, host, world, size, mode, players, max, updated_at) VALUES (?,?,?,?,?,?,?,?)').bind(s.code, host, s.world, '', s.mode, humans, MAX_PLAYERS[s.world], Date.now())
+        ? this.env.DB.prepare('INSERT OR REPLACE INTO rooms (code, host, world, size, mode, players, max, updated_at) VALUES (?,?,?,?,?,?,?,?)').bind(s.code, host, s.world, '', '', humans, MAX_PLAYERS[s.world], Date.now())
         : this.env.DB.prepare('DELETE FROM rooms WHERE code = ?').bind(s.code)).run();
     } catch (e) { this.listed = ''; console.error('list', e); }
   }
   /** Tells a player who closed the app that it is their turn (at most every 3 minutes). */
   private async nudge() {
     const s = this.s!, p = current(s);
-    if (p.bot || !p.uid || s.phase !== 'roll' || this.socketsOf(p.id).length || !this.env.TELEGRAM_BOT_TOKEN || this.env.DEV_FAKE_USER) return;
+    if (s.paused || p.bot || !p.uid || s.phase !== 'roll' || this.socketsOf(p.id).length || !this.env.TELEGRAM_BOT_TOKEN || this.env.DEV_FAKE_USER) return;
     const key = 'nudge:' + p.id, last = (await this.ctx.storage.get<number>(key)) ?? 0;
     if (Date.now() - last < 180000) return;
     await this.ctx.storage.put(key, Date.now());

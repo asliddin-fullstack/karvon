@@ -43,11 +43,31 @@ export function Dice({ dice, roll }: { dice: [number, number]; roll: boolean }) 
 }
 export const Die = ({ n }: { n: number }) => { const on = ([[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]])[n - 1]; return <span className="die" role="img" aria-label={String(n)}>{Array.from({ length: 9 }, (_, i) => <i key={i} className={on.includes(i) ? 'o' : ''} />)}</span>; };
 
-const WEDGE = ['+50', '−50', '+100', '✉', '+200', '−100', '➜', '★'];
-/** The lucky wheel. at: the prize under the pointer. turns grows with each spin, so it always rolls forward. */
-export function Wheel({ at, turns, pa, ink }: { at: number; turns: number; pa: string; ink: string }) {
-  const p = (r: number, k: number) => { const a = ((k * 45 - 90) * Math.PI) / 180; return `${(100 + r * Math.cos(a)).toFixed(1)} ${(100 + r * Math.sin(a)).toFixed(1)}`; };
-  return <div className="spinner"><div><svg viewBox="0 0 200 200" aria-hidden="true" style={{ transform: `rotate(${turns * 1440 - at * 45}deg)` }}><circle cx="100" cy="100" r="97" fill={pa} stroke={ink} strokeWidth="2.5" />
-    {WEDGE.map((w, k) => <g key={k}><path d={`M100 100L${p(92, k - 0.5)}A92 92 0 0 1 ${p(92, k + 0.5)}Z`} fill={k === 7 ? '#d3a324' : k % 2 ? pa : ink} stroke={ink} strokeWidth="1" /><text x="100" y="35" transform={`rotate(${k * 45} 100 100)`} textAnchor="middle" fontSize="19" fontWeight="700" fill={k === 7 || k % 2 ? ink : pa}>{w}</text></g>)}
-    <circle cx="100" cy="100" r="17" fill={pa} stroke={ink} strokeWidth="2.5" /></svg><b /></div></div>;
+// ---- the lucky wheel: an engraved disc that turns inside a bronze frame ----
+/** In the order of WHEEL in the engine: a small drawing and the colour of its field. */
+const FIELD: [string, string][] = [
+  ['M12 2.800l2.800 5.900 6.400.800-4.700 4.400 1.200 6.400L12 17.200l-5.700 3.100 1.200-6.400L2.800 9.500l6.400-.800z', '#c9982f'], ['M6.500 17.500l11-11M7.500 9.800a2.300 2.300 0 1 0 0-4.600a2.300 2.300 0 0 0 0 4.600M16.500 18.800a2.300 2.300 0 1 0 0-4.600a2.300 2.300 0 0 0 0 4.600', '#2c2230'],
+  ['M12 3v18M12 4.500h7l2 2.500-2 2.500h-7M12 11H5l-2 2.500L5 16h7', '#2f5a45'], ['M6 21V4h12l-3 4 3 4H6', '#6b1d43'], ['M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C8 7 7 3 9.500 3S12 7 12 7s0-4 2.500-4S16 7 12 7', '#2c2230'], ['M3 11.500L12 4l9 7.500M5.500 10v10.500h13V10M10 20.500V15h4v5.500', '#24405f'],
+  ['M12 3l8 3v6c0 5-4 8-8 9.500-4-1.500-8-4.500-8-9.500V6zM12 3v18.500M4 11h16', '#8a4b1f'], ['M4 4h16M4 20h16M7 4v16M12 4v16M17 4v16', '#2c2230'], ['M2.500 15c3-4 6 2 9.500-1.500S18 11 21.500 12l-2 4.500c-3-1-5.500 0-8 2s-6 1-7 .5zM3 20l-1 2M6.500 20.500L6 22.500M15 4l1 2.500L18.500 7.500 16 8.500 15 11l-1-2.500L11.500 7.500 14 6.500z', '#2f5a45'],
+  ['M19.500 9A8 8 0 1 0 20 14.500M20.500 3.500V9.500h-6', '#6b1d43'], ['M7 13.500a4 4 0 0 1-.500-8 5.500 5.500 0 0 1 10.500 1.200 3.500 3.500 0 0 1 .500 6.800M13 10.500l-3 5h4l-3 5.500', '#2c2230'], ['M2.500 9c3.500-2 6.500-1 9.500.500C15 8 18 7 21.500 9c0 5-3 7.500-5.500 7.500-2 0-3-1.500-4-3-1 1.500-2 3-4 3-2.500 0-5.500-2.500-5.500-7.500zM6.500 11.800c1-.8 2.200-.6 3 .2M14.500 12c.8-.8 2-1 3-.2', '#24405f']];
+const CREAM = '#f7ecd6', GILT = '#d9b366';
+const spot = (r: number, deg: number) => { const a = ((deg - 90) * Math.PI) / 180; return (100 + r * Math.cos(a)).toFixed(2) + ' ' + (100 + r * Math.sin(a)).toFixed(2); };
+/** Fine wavy rings and rays across the whole disc, a beaded edge, and one drawing in each field. */
+const disc = () => keep('wheel', () => {
+  let rings = '', rays = '', beads = ''; for (let j = 0; j < 17; j++) { for (let i = 0; i <= 360; i += 2) rings += (i ? 'L' : 'M') + spot(24 + j * 3.1 + 2.4 * Math.sin((i * Math.PI) / 15 + j * 0.55), i); rings += 'Z'; }
+  for (let i = 0; i < 360; i += 2.5) rays += 'M' + spot(73, i) + 'L' + spot(79, i); for (let i = 0; i < 72; i++) { const [x, y] = spot(81.5, i * 5).split(' '); beads += `<circle cx="${x}" cy="${y}" r="1"/>`; }
+  const fields = FIELD.map(([, c], k) => `<path d="M100 100L${spot(86, k * 30 - 15)}A86 86 0 0 1 ${spot(86, k * 30 + 15)}Z" fill="${c}"/>`).join('');
+  const lines = FIELD.map((_, k) => `<path d="M${spot(18, k * 30 - 15)}L${spot(84, k * 30 - 15)}"/>`).join('');
+  const signs = FIELD.map(([d], k) => `<g transform="rotate(${k * 30} 100 100) translate(86.800 31) scale(1.100)"><path d="${d}" fill="${k ? 'none' : '#3a1228'}" stroke="${k ? CREAM : '#3a1228'}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 200 200"><defs><radialGradient id="g"><stop offset=".2" stop-color="#000" stop-opacity=".42"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset=".86" stop-color="#000" stop-opacity=".5"/></radialGradient></defs>${fields}<path d="${rings}" fill="none" stroke="${CREAM}" stroke-width=".35" opacity=".42"/><path d="${rays}" stroke="${GILT}" stroke-width=".6" opacity=".8"/><g fill="none" stroke="${GILT}"><circle cx="100" cy="100" r="73" stroke-width=".7"/><circle cx="100" cy="100" r="79" stroke-width=".7"/><g stroke-width="1.100">${lines}</g></g><g fill="${GILT}">${beads}</g>${signs}<circle cx="100" cy="100" r="86" fill="url(#g)"/></svg>`;
+});
+/** One prize as a small round sign. */
+export const PrizeSign = ({ k }: { k: number }) => <svg className="psign" viewBox="-4 -4 32 32" aria-hidden="true" style={{ background: FIELD[k][1] }}><path d={FIELD[k][0]} fill={k ? 'none' : '#3a1228'} stroke={k ? CREAM : '#3a1228'} /></svg>;
+/** at: the prize under the pointer. turns grows with each spin, so it always rolls forward. won: the winning field is lit up. */
+export function Wheel({ at, turns, won, children }: { at: number; turns: number; won?: boolean; children?: React.ReactNode }) {
+  return <div className="spinner"><div><img className="disc" src={disc()} alt="" style={{ transform: `rotate(${turns * 1800 - at * 30}deg)` }} />
+    {won && <svg className="lit" viewBox="0 0 200 200" aria-hidden="true"><path d={`M${spot(20, -15)}L${spot(84, -15)}A84 84 0 0 1 ${spot(84, 15)}L${spot(20, 15)}Z`} /></svg>}
+    <img className="frame" src={pic('wheel')} alt="" /><svg className="hand" viewBox="0 0 20 30" aria-hidden="true"><defs><linearGradient id="hand"><stop offset="0" stopColor="#f0cf86" /><stop offset=".5" stopColor="#a8742a" /><stop offset="1" stopColor="#5b3a14" /></linearGradient></defs><path d="M10 29L2.500 9a8 8 0 1 1 15 0z" fill="url(#hand)" stroke="#2b1708" /><circle cx="10" cy="8.500" r="3.600" fill="#a11d2e" stroke="#2b1708" strokeWidth=".8" /></svg></div>{children}</div>;
 }
+/** The engraved disc alone, for the picture of this board in the list. */
+export const Disc = () => <img className="ros disc" src={disc()} alt="" />;

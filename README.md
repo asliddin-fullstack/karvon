@@ -12,6 +12,10 @@ A multiplayer property board game that runs inside Telegram. Buy streets, build 
 |---|---|---|
 | ![The classic board](docs/screenshots/classic.webp) | ![Title deed of Venice](docs/screenshots/landing.webp) | ![The bigger board with 15 players](docs/screenshots/mr-worldwide.webp) |
 
+| House rules | Building | Trading |
+|---|---|---|
+| ![House rules for a new game](docs/screenshots/rules.webp) | ![Building houses](docs/screenshots/build.webp) | ![A trade between two players](docs/screenshots/trade.webp) |
+
 | World Wonders | Lucky Wheel | Death Valley |
 |---|---|---|
 | ![World Wonders board](docs/screenshots/world-wonders.webp) | ![Lucky Wheel board](docs/screenshots/lucky-wheel.webp) | ![Gold mine on the Death Valley board](docs/screenshots/death-valley.webp) |
@@ -21,9 +25,11 @@ A multiplayer property board game that runs inside Telegram. Buy streets, build 
 - **Classic rules:** colour sets, houses and hotels, mortgages, auctions, jail, Chance and Treasure cards, and bankruptcy
 - **Play with anyone:** invite friends with a picture card and a button, join an open room, or add computer players
 - **Live text chat and voice**, with a small speaker icon next to whoever is talking
-- **Trading** of streets and money between players
+- **Trading** of streets and money, with both sides next to each other
 - **No round limit:** play until one player is left, or end early when everybody agrees
-- **Quick or long games**, a leaderboard and turn notifications from the bot
+- **House rules:** the host can switch double rent, vacation cash, auctions and even building on or off
+- **One minute per move**, and the host can pause the game
+- **A leaderboard** and turn notifications from the bot
 - **Three languages:** English, Russian and Uzbek
 - **Sounds and step-by-step moves**, so everybody can follow the game
 - **16 bronze figures** to choose from
@@ -35,7 +41,7 @@ A multiplayer property board game that runs inside Telegram. Buy streets, build 
 | Classic | 40 | 12 | The classic rules |
 | Mr. Worldwide | 48 | 15 | Fly between airports you own |
 | World Wonders | 40 | 12 | Finish a set and build a wonder that doubles its rent |
-| Lucky Wheel | 40 | 12 | Spin for prizes; taxes and fines grow the jackpot |
+| Lucky Wheel | 40 | 12 | Twelve prizes and traps, from a free street to a storm; taxes and fines grow the jackpot |
 | Death Valley | 40 | 12 | Dig for gold, but the mine may fall in |
 
 ## How it works
@@ -93,4 +99,4 @@ Voice may fail on some mobile networks without a relay. To add one, set the `TUR
 
 ## Credits
 
-The engravings and photographs come from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access) Open Access collection (CC0). Each one is listed with its source in [`credits.json`](src/app/pics/credits.json). The bronze figures were made for this game with AI.
+The engravings and photographs come from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access) Open Access collection (CC0), [Wikimedia Commons](https://commons.wikimedia.org) and [Openverse](https://openverse.org) (public domain or CC0). Each one is listed with its source in [`credits.json`](src/app/pics/credits.json). The bronze figures, the frame of the lucky wheel and three Death Valley drawings were made for this game with AI.
