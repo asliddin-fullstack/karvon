@@ -107,15 +107,12 @@ export function leaveLobby(s: State, id: string) {
   s.players = s.players.filter((p) => p.id !== id);
   if (s.host === id) s.host = s.players.find((p) => !p.bot)?.id ?? '';
 }
-/** Short games begin with a few streets already dealt, so sets come together in time. */
-export const dealFor = (n: number) => (n <= 6 ? 2 : 1);
 
 function start(s: State, now: number, r: Rng) {
   if (s.players.length < 2) fail('few');
   const mix = <T>(l: T[]) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   mix(s.players);
   s.status = 'play'; s.game = `${s.code}-${now}`; s.round = 1; s.turn = 0; s.turnNo = 1; s.stop = [];
-  if (s.mode === 'quick') { const l = mix(board(s.world).squares.filter((q) => q.kind === 'street').map((q) => q.i)); for (let k = dealFor(s.players.length); k > 0; k--) for (const p of s.players) s.owned[l.pop()!] = { by: p.id, level: 0, mort: false }; }
   log(s, 'start'); setPhase(s, 'roll', now);
 }
 

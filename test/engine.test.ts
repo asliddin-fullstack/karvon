@@ -149,3 +149,5 @@ describe('ending early', () => {
   });
   it('does not wait for computer players', () => { const s = lobby(3); act(s, 'p1', { t: 'start' }, 0, rng(3)); act(s, 'p1', { t: 'stop', on: true }, 0, rng(1)); expect(s.status).toBe('done'); });
 });
+
+it('nobody owns anything at the start, in quick and long games', () => { for (const mode of ['quick', 'long'] as const) { const s = lobby(4, { mode }); act(s, 'p1', { t: 'start' }, 0, rng(2)); expect(s.owned).toEqual({}); expect(s.players.every((p) => p.cash === 1500)).toBe(true); } });

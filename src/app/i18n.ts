@@ -2,7 +2,7 @@ import type { Lang } from '../shared/boards';
 const en = {
   newGame: 'New game', friendsCode: 'Room code', join: 'Join', open: 'Open rooms', noRooms: 'No open rooms right now. Create one and invite friends.', leaders: 'Leaderboard',
   settings: 'Settings', rules: 'How to play', back: 'Back', language: 'Language', notify: 'Tell me when it is my turn', length: 'Length', quick: 'Quick', long: 'Long',
-  quickSub: 'A few streets are dealt at the start', longSub: 'Start with no streets, more time to think', stopGame: 'End the game now', stopBack: 'Keep playing', stopSure: 'The richest player wins. The game ends when everybody still playing agrees.', openRoom: 'Open room', openSub: 'Anyone can join', create: 'Create room',
+  quickSub: 'About 25 seconds for each move', longSub: 'About 50 seconds for each move', stopGame: 'End the game now', stopBack: 'Keep playing', stopSure: 'The richest player wins. The game ends when everybody still playing agrees.', openRoom: 'Open room', openSub: 'Anyone can join', create: 'Create room',
   room: 'Room', copied: 'Code copied', invite: 'Invite friends', inviteText: 'Join my Karvon game!', addBot: 'Add a bot', remove: 'Remove', host: 'Host', ready: 'Ready',
   bot: 'Computer player', offline: 'Offline', start: 'Start the game', waitHost: 'Waiting for the host to start', leave: 'Leave',
   figure: 'Choose your figure', shut: 'Close', leaveSure: 'Leave this game? Your streets will be lost.', stay: 'Stay', round: 'Round {v}', yourTurn: 'Your turn', turnOf: '{p} is playing', roll: 'Roll the dice',
@@ -37,7 +37,7 @@ export type Texts = typeof en;
 const ru: Texts = {
   newGame: 'Новая игра', friendsCode: 'Код комнаты', join: 'Войти', open: 'Открытые комнаты', noRooms: 'Открытых комнат пока нет. Создайте свою и позовите друзей.',
   leaders: 'Рейтинг', settings: 'Настройки', rules: 'Как играть', back: 'Назад', language: 'Язык', notify: 'Сообщать, когда мой ход', length: 'Длительность', quick: 'Быстрая',
-  long: 'Долгая', quickSub: 'Несколько улиц раздаются сразу', longSub: 'Начало без улиц, больше времени на ход', stopGame: 'Закончить игру сейчас', stopBack: 'Играть дальше', stopSure: 'Победит самый богатый. Игра закончится, когда согласятся все, кто ещё играет.', openRoom: 'Открытая комната', openSub: 'Войти может любой',
+  long: 'Долгая', quickSub: 'Около 25 секунд на ход', longSub: 'Около 50 секунд на ход', stopGame: 'Закончить игру сейчас', stopBack: 'Играть дальше', stopSure: 'Победит самый богатый. Игра закончится, когда согласятся все, кто ещё играет.', openRoom: 'Открытая комната', openSub: 'Войти может любой',
   create: 'Создать комнату', room: 'Комната', copied: 'Код скопирован', invite: 'Позвать друзей', inviteText: 'Заходи в мою игру Karvon!', addBot: 'Добавить бота',
   remove: 'Убрать', host: 'Хозяин', ready: 'Готов к игре', bot: 'Компьютер', offline: 'Не в сети', start: 'Начать игру', waitHost: 'Ждём, когда хозяин начнёт игру',
   leave: 'Выйти', figure: 'Выберите фигурку', shut: 'Закрыть', leaveSure: 'Выйти из игры? Ваши улицы пропадут.', stay: 'Остаться', round: 'Раунд {v}', yourTurn: 'Ваш ход', turnOf: 'Ходит {p}', roll: 'Бросить кубики',
@@ -71,7 +71,7 @@ const ru: Texts = {
 const uz: Texts = {
   newGame: 'Yangi oʻyin', friendsCode: 'Xona kodi', join: 'Kirish', open: 'Ochiq xonalar', noRooms: 'Hozircha ochiq xona yoʻq. Oʻzingiz oching va doʻstlaringizni chaqiring.',
   leaders: 'Reyting', settings: 'Sozlamalar', rules: 'Oʻyin qoidalari', back: 'Orqaga', language: 'Til', notify: 'Navbatim kelganda xabar berilsin', length: 'Davomiyligi',
-  quick: 'Tezkor', long: 'Uzoq', quickSub: 'Boshida bir nechta koʻcha beriladi', longSub: 'Koʻchasiz boshlanadi, oʻylashga vaqt koʻproq', stopGame: 'Oʻyinni hozir tugatish', stopBack: 'Oʻyinni davom ettirish', stopSure: 'Eng boy oʻyinchi yutadi. Oʻynayotganlarning hammasi rozi boʻlsa, oʻyin tugaydi.', openRoom: 'Ochiq xona',
+  quick: 'Tezkor', long: 'Uzoq', quickSub: 'Har yurishga taxminan 25 soniya', longSub: 'Har yurishga taxminan 50 soniya', stopGame: 'Oʻyinni hozir tugatish', stopBack: 'Oʻyinni davom ettirish', stopSure: 'Eng boy oʻyinchi yutadi. Oʻynayotganlarning hammasi rozi boʻlsa, oʻyin tugaydi.', openRoom: 'Ochiq xona',
   openSub: 'Istalgan kishi kira oladi', create: 'Xona ochish', room: 'Xona', copied: 'Kod nusxalandi', invite: 'Doʻstlarni chaqirish', inviteText: 'Karvon oʻyinimga qoʻshiling!',
   addBot: 'Bot qoʻshish', remove: 'Olib tashlash', host: 'Xona egasi', ready: 'Tayyor', bot: 'Kompyuter oʻyinchi', offline: 'Aloqada emas', start: 'Oʻyinni boshlash',
   waitHost: 'Xona egasi oʻyinni boshlashini kuting', leave: 'Chiqish', figure: 'Haykalchangizni tanlang', shut: 'Yopish', leaveSure: 'Oʻyindan chiqasizmi? Koʻchalaringiz yoʻqoladi.', stay: 'Qolish', round: '{v}-davra',
