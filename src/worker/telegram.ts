@@ -18,7 +18,7 @@ export function sendButton(token: string, chat: number, text: string, label: str
   return telegram(token, 'sendMessage', { chat_id: chat, text, reply_markup: { inline_keyboard: [[{ text: label, web_app: { url } }]] } });
 }
 /** The moving cards, one for each board. Telegram remembers files by their address, so a new picture needs a new number. */
-const card = (origin: string, world: string) => ({ film: `${origin}/invite/${world}-3.mp4`, photo: `${origin}/invite/${world}-3.jpg` });
+const card = (origin: string, world: string) => ({ film: `${origin}/invite/${world}-4.mp4`, photo: `${origin}/invite/${world}-4.jpg` });
 /** A moving card with a button. If Telegram can't fetch the film it gets the picture, and if that fails too, a plain message. */
 async function sendCard(token: string, chat: number, c: ReturnType<typeof card>, text: string, label: string, url: string) {
   const rest = { chat_id: chat, caption: text, reply_markup: { inline_keyboard: [[{ text: label, web_app: { url } }]] } };
