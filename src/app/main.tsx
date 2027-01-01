@@ -187,14 +187,14 @@ function Cash({ n }: { n: number }) {
   return <b>{num(n)}{d[0] !== 0 && <em key={d[1]} className={d[0] > 0 ? 'up' : 'down'}>{d[0] > 0 ? '+' : '−'}{num(Math.abs(d[0]))}</em>}</b>;
 }
 function Game({ live, send, home }: { live: Live; send: Send; home: () => void }) {
-  const { t, lang } = use(), { v, scene } = useStage(live.s!, live.me), s = v as unknown as State, me = v.players.find((p) => p.id === live.me)!, cur = v.players[v.turn], mine = cur.id === me.id && !me.out, b = board(v.world), look = LOOK[v.world];
+  const { t, lang } = use(), { v, scene, toss } = useStage(live.s!, live.me), s = v as unknown as State, me = v.players.find((p) => p.id === live.me)!, cur = v.players[v.turn], mine = cur.id === me.id && !me.out, b = board(v.world), look = LOOK[v.world];
   const [stop, setStop] = useState<number | null>(null), [sheet, setSheet] = useState(''), [hidden, setHidden] = useState(-1), [seen, setSeen] = useState(live.lines.length ? live.lines.at(-1)!.n : 0), last = live.lines.at(-1)?.n ?? 0;
   const [sent, setSent] = useState<View | null>(null), strip = useRef<HTMLDivElement>(null), turn = useRef({ n: 0, turns: 0, at: 0 }); // turn: where the lucky wheel stands
   useEffect(() => { if (sheet === 'chat') setSeen(last); }, [sheet, last]);
   useEffect(() => { if (mine && v.phase === 'roll') buzz('heavy'); }, [mine, v.turnNo]);
   useEffect(() => { if (!sent) return; const i = setTimeout(() => setSent(null), 1500); return () => clearTimeout(i); }, [sent]); // one tap, one action
   useEffect(() => { const c = strip.current?.children[v.turn] as HTMLElement | undefined; if (strip.current && c) strip.current.scrollTo({ left: c.offsetLeft - strip.current.clientWidth / 2 + c.clientWidth / 2, behavior: 'smooth' }); }, [v.turn]);
-  const act = (m: object) => { buzz(); setSent(v); send(m); }, offer = v.trades.find((x) => x.to === me.id), boss = v.host === me.id;
+  const act = (m: object) => { buzz(); setSent(v); if ((m as { t: string }).t === 'roll') toss(); send(m); }, offer = v.trades.find((x) => x.to === me.id), boss = v.host === me.id;
   if (v.status === 'done') { const order = [...v.players].sort((a, b) => a.place - b.place); return <main className="done"><h1>{fill(t.winner, { p: order[0].name })}</h1><Parade l={order.slice(0, 3).map((p) => p.color)} /><ol className="list paper" style={paper(look.pa, look.ink)}>{order.map((p) => <li key={p.id} className={p.id === me.id ? 'me' : ''}><b>{p.place}</b><Avatar p={p} /><span className="grow">{p.name} <VoiceMark live={live} id={p.id} /></span><b>{p.out ? t.out : num(worth(s, p.id))}</b></li>)}</ol><div className="foot"><div className="talk-row"><button onClick={() => setSheet('chat')}>{t.chat}</button><VoiceBar live={live} /></div><button className="main" onClick={home}>{t.again}</button></div>{sheet === 'chat' && <Chat live={live} send={send} close={() => setSheet('')} />}<Bubbles live={live} /></main>; }
   const a = v.auction, min = minBid(s), news = v.log.filter((l) => !['go', 'start', 'land', 'debt', 'salary'].includes(l.k)).slice(-2), here = b.squares[cur.pos], d = v.debt, flights = stopsOf(s, me.id).filter((i) => b.squares[i].kind === 'air' && i !== me.pos);
   const card = !a && v.card && v.phase !== 'offer' && v.card.p === cur.id ? v.card : null, wheel = v.world === 'wheel' && !a && (v.phase === 'spin' || !!v.spun), spun = scene?.spun ?? v.spun;
@@ -212,7 +212,7 @@ function Game({ live, send, home }: { live: Live; send: Send; home: () => void }
   const shown = a && b.squares[a.stop].place && pic('places/' + b.squares[a.stop].place) ? b.squares[a.stop].place : '';
   if (spun && spun.n !== turn.current.n) turn.current = { n: spun.n, turns: turn.current.turns + 1, at: Math.max(0, WHEEL.indexOf(spun.k.replace('0', '') as typeof WHEEL[number])) };
   const prize = scene ? (scene.k === 'prize' ? scene.spun : null) : wheel && v.spun && v.phase !== 'spin' && !v.paused ? v.spun : null;
-  const box = (roll: boolean, dice: [number, number]) => <div className="dicebox" key="dice"><Rosette c={look.ink} /><Dice dice={dice} roll={roll} /></div>;
+  const box = (roll: boolean, dice: [number, number]) => <div className="dicebox" key="dice"><Rosette c={look.ink} /><Dice dice={dice} roll={roll} sure={!scene?.early} /></div>;
   const middle = scene?.k === 'card' && scene.card ? <div className="card in" key="card"><Rosette c={look.ink} /><p>{fill(t.CT[scene.card.k], { v: scene.card.v })}</p></div> : scene?.k === 'spin' || scene?.k === 'prize' ? null : scene ? box(scene.k === 'dice', scene.dice) : wheel ? null : card ? <div className="card"><Rosette c={look.ink} /><p>{fill(t.CT[card.k], { v: card.v })}</p></div>
     : v.phase === 'mine' && v.mine ? <div className="pot"><Rosette c={look.ink} n={14} a={0.66} f={4.2} /><strong>{num(v.mine.pot)}</strong></div>
     : a ? <div className="pot"><Rosette c={look.ink} /><strong>{num(a.bid || b.squares[a.stop].price)}</strong></div>

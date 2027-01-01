@@ -13,6 +13,8 @@ export interface ChatLine { n: number; p: string; name: string; text: string }
 
 export class Room extends DurableObject<Env> {
   private s: State | null = null;
+  /** The number of the last move of each phone, sent back so that it knows its move has been counted. */
+  private done = new WeakMap<WebSocket, number>();
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
@@ -26,9 +28,7 @@ export class Room extends DurableObject<Env> {
   async create(code: string, o: Partial<Pick<State, 'world' | 'rules' | 'open'>>, origin: string): Promise<boolean> {
     if (this.s) return false;
     this.s = newState(code, o);
-    await this.ctx.storage.put('origin', origin);
-    await this.ctx.storage.put('s', this.s);
-    await this.ctx.storage.setAlarm(Date.now() + HOUR);
+    await Promise.all([this.ctx.storage.put({ origin, s: this.s }), this.ctx.storage.setAlarm(Date.now() + HOUR)]);
     return true;
   }
 
@@ -92,7 +92,7 @@ export class Room extends DurableObject<Env> {
       // only the host stops the game, but if the host is gone anybody can let it go on
       const by = m.t === 'pause' && m.on === false && me.id !== s.host && !this.socketsOf(s.host).length ? s.host : tag.id;
       act(next, by, m as Action, Date.now(), rng);
-      this.s = next;
+      this.s = next; if (Number.isInteger(m.i)) this.done.set(ws, m.i);
       if (m.t === 'leave') { ws.serializeAttachment({}); this.sendVoice(); ws.send(JSON.stringify({ t: 'left' })); }
       if (m.t === 'kick') for (const w of this.socketsOf(String(m.id))) { w.send(JSON.stringify({ t: 'left', kicked: true })); w.close(4003); }
       await this.commit();
@@ -145,9 +145,10 @@ export class Room extends DurableObject<Env> {
     const now = Date.now();
     // Telegram ids stay on the server
     const players = s.players.map(({ uid, ...p }) => ({ ...p, online: p.bot || this.socketsOf(p.id).length > 0 }));
+    const rest = `,"t":"state","now":${now},"s":${JSON.stringify({ ...s, players })}}`; // the same for everybody, so it is written out once
     for (const w of this.ctx.getWebSockets()) {
       const id = (w.deserializeAttachment() as Tag | null)?.id;
-      if (id) try { w.send(JSON.stringify({ t: 'state', me: id, now, s: { ...s, players } })); } catch { /* closing */ }
+      if (id) try { w.send(`{"me":${JSON.stringify(id)},"i":${this.done.get(w) ?? 0}${rest}`); } catch { /* closing */ }
     }
   }
   private async schedule() {
