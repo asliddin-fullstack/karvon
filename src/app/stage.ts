@@ -31,7 +31,7 @@ export function useStage(v: View, me: string): { v: View; scene: Scene | null; t
         const a = now.current, b = latest.current, moves = b.moves.filter((m) => m.id > a.moveN), rolled = b.rolled !== a.rolled, spun = b.spun && b.spun.n !== a.spun?.n ? b.spun : null;
         if ((moves.length || rolled || spun) && a.status === 'play' && a.game === b.game && b.rolled - a.rolled < 2 && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
           const base: Scene = { k: 'dice', p: moves[0]?.p ?? a.players[a.turn].id, dice: rolled ? b.dice : a.dice, rolled: b.rolled, sum: rolled, spun: a.spun, card: null, move: null, at: {} };
-          const goal = moves.at(-1), to = goal && board(b.world).squares[goal.to], art = to?.place && pic('places/' + to.place); if (art) new Image().src = art; // the picture is ready when the figure arrives
+          const goal = moves.at(-1), to = goal && board(b).squares[goal.to], art = to?.place && pic('places/' + to.place); if (art) new Image().src = art; // the picture is ready when the figure arrives
           const t0 = tossed.current; if (rolled) { tossed.current = 0; setScene(base); if (!t0) play('dice'); await wait(t0 ? Math.max(350, DICE - (performance.now() - t0) / speed(b.rules.fast)) : DICE); }
           if (spun) { setScene({ ...base, k: 'spin', spun }); ticks(speed(b.rules.fast)); await wait(SPIN); if (!alive.current) return; setScene({ ...base, k: 'prize', spun }); play(PRIZE_SOUND[spun.k] ?? 'coin'); await wait(PRIZE); base.spun = spun; }
           for (const m of moves) {

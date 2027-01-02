@@ -35,7 +35,7 @@ type Player = View['players'][number];
 const mid = (k: number, size: number, edge: number, all: number) => (k === 0 ? edge / 2 : k === size - 1 ? all - edge / 2 : edge + ((all - 2 * edge) * (k - 0.5)) / (size - 2));
 const along = (k: number, size: number, edge: string) => (k === 0 ? `calc(${edge} / 2)` : k === size - 1 ? `calc(100% - ${edge} / 2)` : `calc(${edge} + (100% - 2 * ${edge}) * ${(k - 0.5) / (size - 2)})`);
 /** How far from the middle of its square a figure stands. */
-const shift = (side: string, me: boolean, dx: number, dy: number) => (side === 't' ? [dx, (me ? 41 : 31) + dy] : side === 'b' ? [dx, (me ? -12 : -5) + dy] : side === 'l' ? [(me ? 39 : 28) + (dx + 12) * 0.6, 13 + dy] : [-(me ? 39 : 28) - (dx + 12) * 0.6, 13 + dy]);
+const shift = (side: string, me: boolean, dx: number, dy: number) => (side === 't' ? [dx, (me ? 50 : 40) + dy] : side === 'b' ? [dx, (me ? -21 : -14) + dy] : side === 'l' ? [(me ? 39 : 28) + (dx + 12) * 0.6, 13 + dy] : [-(me ? 39 : 28) - (dx + 12) * 0.6, 13 + dy]);
 
 /** The statues look to the left; along the top and the left side they turn round. */
 const looksRight = (side: string) => side === 't' || side === 'l';
@@ -61,7 +61,7 @@ function Pawn({ p, i, b, me, place, move, talk, f }: { f: number; p: Player; i: 
 interface S { v: View; here: number; goal: number; lang: string; pick: (i: number) => void; name: (q: Square) => string; fonts: number }
 /** The squares change rarely, so they are drawn again only when something on them changed. */
 const Squares = memo(function Squares({ v, here, goal, pick, name }: S) {
-  const b = board(v.world);
+  const b = board(v);
   return <>{b.squares.map((q) => {
     const [x, y, side] = cell(b, q.i), corner = ['start', 'jail', 'holiday', 'gojail'].includes(q.kind), flat = side === 't' || side === 'b', o = v.owned[q.i], own = o && v.players.find((p) => p.id === o.by), label = name(q), priced = q.price > 0;
     const text = q.kind === 'street' || !priced ? label : '$' + q.price, w = flat || corner ? Math.max(...text.split(/[ -]/).map(wide)) : wide(text);
@@ -73,7 +73,7 @@ const Squares = memo(function Squares({ v, here, goal, pick, name }: S) {
 
 interface P { v: View; scene: Scene | null; lang: string; pick: (i: number) => void; speaking: (id: string) => boolean; name: (q: Square) => string; children: ReactNode }
 export function BoardView({ v, scene, lang, pick, speaking, name, children }: P) {
-  const fonts = useFonts(), b = board(v.world), cur = v.players[v.turn], look = LOOK[v.world], move = scene?.move ?? null, at = (p: Player) => scene?.at[p.id] ?? p.pos, here = new Map<number, Player[]>();
+  const fonts = useFonts(), b = board(v), cur = v.players[v.turn], look = LOOK[v.world], move = scene?.move ?? null, at = (p: Player) => scene?.at[p.id] ?? p.pos, here = new Map<number, Player[]>();
   for (const p of v.players) if (!p.out && p !== cur) here.set(at(p), [...(here.get(at(p)) ?? []), p]);
   const place = (p: Player): [number, number, number] => { if (p === cur) return [0, 0, 0]; const l = here.get(at(p))!, k = l.indexOf(p), deep = Math.floor(k / 5), n = Math.min(5, l.length - deep * 5); return [((k % 5) - (n - 1) / 2) * Math.min(13, 46 / n), deep * 9, deep]; };
   return <div className="bo paper" style={paper(look.pa, look.ink)}><div className="ring" style={{ gridTemplateColumns: `var(--ex) repeat(${b.w - 2}, minmax(0, 1fr)) var(--ex)`, gridTemplateRows: `var(--ey) repeat(${b.h - 2}, minmax(0, 1fr)) var(--ey)` }}>

@@ -1,4 +1,4 @@
-import { board, canOwn, houseCost, MAX_PLAYERS, rentTable, WORLDS, type World } from './boards';
+import { board, canOwn, houseCost, LAYOUT, MAX_PLAYERS, rentTable, WORLDS, type World } from './boards';
 import { showMs, type Move } from './pace';
 
 /** jail: 0 when free, otherwise 1 to 3, the try that comes next. cards: "leave jail free" cards. */
@@ -15,7 +15,7 @@ export interface Rules { double: boolean; vacation: boolean; auction: boolean; e
 export const RULES: Rules = { double: true, vacation: false, auction: true, even: true, jail: false, fast: false };
 export const asRules = (x: unknown, old: Rules = RULES): Rules => { const r = { ...old }; for (const k of Object.keys(RULES) as (keyof Rules)[]) { const v = (x as Partial<Rules> | null | undefined)?.[k]; if (typeof v === 'boolean') r[k] = v; } return r; };
 export interface State {
-  code: string; game: string; host: string; world: World; rules: Rules; open: boolean;
+  code: string; game: string; host: string; world: World; /** Which layout of the boards this game is played on; missing on games from before there were two. */ layout?: number; rules: Rules; open: boolean;
   /** Money waiting on the holiday square. */
   pool: number;
   /** When the host stopped the clock; 0 while the game goes on. */
@@ -52,7 +52,7 @@ export const START_CASH = 1500, SALARY = 200, BAIL = 50, HOTEL = 5, TRADE_MS = 4
 const BOTS = ['Sarbon', 'Vega', 'Zarina', 'Orion', 'Barlos', 'Lyra', 'Navroʻz', 'Altair', 'Humo', 'Rigel', 'Lola', 'Mira', 'Temur', 'Nova'];
 
 export const newState = (code: string, o: Partial<Pick<State, 'world' | 'rules' | 'open'>>): State => ({
-  code, game: '', host: '', world: o.world ?? 'classic', rules: asRules(o.rules), pool: 0, paused: 0, clock: 0, open: o.open ?? false,
+  code, game: '', host: '', world: o.world ?? 'classic', layout: LAYOUT, rules: asRules(o.rules), pool: 0, paused: 0, clock: 0, open: o.open ?? false,
   status: 'lobby', players: [], next: 1, turn: 0, turnNo: 0, round: 1, stop: [], phase: 'roll', dice: [1, 1], rolled: 0, deadline: 0, owned: {}, auction: null, debt: null, card: null,
   trades: [], log: [], logN: 0, doubles: 0, again: false, wonders: [], jackpot: JACKPOT, mine: null, spun: null, moves: [], moveN: 0,
 });
@@ -61,15 +61,15 @@ export const current = (s: State) => s.players[s.turn];
 export const alive = (s: State) => s.players.filter((p) => !p.out);
 const find = (s: State, id: string) => s.players.find((p) => p.id === id) ?? fail('player');
 const auto = (p: Player) => p.bot || p.away;
-const sq = (s: State, i: number) => board(s.world).squares[i];
-const setOf = (s: State, i: number) => board(s.world).groups[sq(s, i)?.group] ?? [];
+const sq = (s: State, i: number) => board(s).squares[i];
+const setOf = (s: State, i: number) => board(s).groups[sq(s, i)?.group] ?? [];
 /** Who has to agree before a game is ended early: people who are still playing. */
 export const voters = (s: State) => alive(s).filter((p) => !auto(p));
 export const stopsOf = (s: State, id: string) => Object.keys(s.owned).map(Number).filter((i) => s.owned[i].by === id);
 
 // ---- rent, houses and worth ----
 /** True when one player owns every street of the colour set. */
-export const fullSet = (s: State, id: string, g: number) => { const l = board(s.world).groups[g]; return !!l?.length && l.every((i) => s.owned[i]?.by === id); };
+export const fullSet = (s: State, id: string, g: number) => { const l = board(s).groups[g]; return !!l?.length && l.every((i) => s.owned[i]?.by === id); };
 export const hasWonder = (s: State, id: string, g: number) => s.wonders.includes(g) && fullSet(s, id, g);
 const airports = (s: State, id: string) => stopsOf(s, id).filter((i) => sq(s, i).kind === 'air');
 export const AIR_RENT = [0, 25, 50, 100, 200, 300, 400];
@@ -92,7 +92,7 @@ export const canSell = (s: State, id: string, i: number) => { const o = s.owned[
 const bare = (s: State, i: number) => setOf(s, i).every((j) => !s.owned[j]?.level);
 export const canMortgage = (s: State, id: string, i: number) => s.owned[i]?.by === id && !s.owned[i].mort && bare(s, i);
 export const canTrade = (s: State, i: number) => bare(s, i);
-export const canWonder = (s: State, id: string, g: number) => s.world === 'wonders' && !s.wonders.includes(g) && fullSet(s, id, g) && board(s.world).groups[g].every((i) => !s.owned[i].mort);
+export const canWonder = (s: State, id: string, g: number) => s.world === 'wonders' && !s.wonders.includes(g) && fullSet(s, id, g) && board(s).groups[g].every((i) => !s.owned[i].mort);
 export const stopWorth = (s: State, i: number) => { const o = s.owned[i]; return sq(s, i).price / (o?.mort ? 2 : 1) + (o?.level ?? 0) * (sq(s, i).kind === 'street' ? costAt(s, i) : 0); };
 export const worth = (s: State, id: string) => (s.players.find((p) => p.id === id)?.cash ?? 0) + stopsOf(s, id).reduce((a, i) => a + stopWorth(s, i), 0) + s.wonders.filter((g) => fullSet(s, id, g)).reduce((a, g) => a + wonderCost(g), 0);
 
@@ -206,7 +206,7 @@ function knockOut(s: State, p: Player, to: string | null = null) {
   }
   if (heir) { heir.cash += p.cash; heir.cards += p.cards; }
   p.cash = 0; p.cards = 0; p.shield = 0; p.jail = 0;
-  s.wonders = s.wonders.filter((g) => board(s.world).groups[g].every((i) => s.owned[i])); // nobody keeps up a wonder in ruins
+  s.wonders = s.wonders.filter((g) => board(s).groups[g].every((i) => s.owned[i])); // nobody keeps up a wonder in ruins
   s.trades = s.trades.filter((t) => t.from !== p.id && t.to !== p.id);
   log(s, 'out', { p: p.id });
 }
@@ -214,13 +214,13 @@ function knockOut(s: State, p: Player, to: string | null = null) {
 // ---- moving ----
 type Card = Move['card'];
 function note(s: State, p: Player, from: number, how: Move['how'], n: number, card: Card) { s.moves = [...s.moves, { id: ++s.moveN, p: p.id, from, to: p.pos, how, n, card }].slice(-6); }
-function toJail(s: State, p: Player, card: Card = null) { const from = p.pos; p.pos = board(s.world).jail; note(s, p, from, 'jump', 0, card); p.jail = 1; s.again = false; log(s, 'jailed', { p: p.id }); }
+function toJail(s: State, p: Player, card: Card = null) { const from = p.pos; p.pos = board(s).jail; note(s, p, from, 'jump', 0, card); p.jail = 1; s.again = false; log(s, 'jailed', { p: p.id }); }
 function walk(s: State, p: Player, steps: number, card: Card = null) {
-  const n = board(s.world).squares.length, from = p.pos, to = from + steps;
+  const n = board(s).squares.length, from = p.pos, to = from + steps;
   if (to >= n) { p.cash += SALARY; log(s, 'salary', { p: p.id, v: SALARY }); }
   p.pos = (to + n) % n; note(s, p, from, 'walk', steps, card);
 }
-const ahead = (s: State, from: number, ok: (i: number) => boolean) => { const n = board(s.world).squares.length; for (let k = 1; k <= n; k++) if (ok((from + k) % n)) return k; return 0; };
+const ahead = (s: State, from: number, ok: (i: number) => boolean) => { const n = board(s).squares.length; for (let k = 1; k <= n; k++) if (ok((from + k) % n)) return k; return 0; };
 
 /** Cards: [name, amount]. The texts are in the app. */
 export const CHANCE = [['start', 0], ['jail', 0], ['back', 3], ['gain', 50], ['gain2', 150], ['fine', 15], ['airport', 0], ['repair', 25], ['free', 0], ['each', 25], ['top', 0], ['first', 0]] as const;
@@ -228,7 +228,7 @@ export const TREASURE = [['bank', 200], ['inherit', 100], ['sale', 50], ['prize'
 /** The twelve places on the lucky wheel, clockwise. */
 export const WHEEL = ['jackpot', 'audit', 'street', 'start', 'party', 'house', 'shield', 'jail', 'carpet', 'again', 'storm', 'rob'] as const;
 function spin(s: State, now: number, r: Rng) {
-  const p = current(s), k = WHEEL[Math.floor(r() * WHEEL.length)], others = alive(s).filter((q) => q !== p), squares = board(s.world).squares, one = <T>(l: T[]): T | undefined => l[Math.floor(r() * l.length)];
+  const p = current(s), k = WHEEL[Math.floor(r() * WHEEL.length)], others = alive(s).filter((q) => q !== p), squares = board(s).squares, one = <T>(l: T[]): T | undefined => l[Math.floor(r() * l.length)];
   const dear = (l: number[]) => l.sort((a, b) => costAt(s, b) - costAt(s, a) || b - a)[0], free = (i: number) => squares[i].kind === 'street' && !s.owned[i];
   // a prize that is not possible now has a smaller one in its place, with a 0 after its name
   const say = (x: Omit<Prize, 'k' | 'n' | 'p'> = {}, name: string = k) => { log(s, 'w_' + name, { p: p.id, ...x }); s.spun = { k: name, n: s.logN, p: p.id, ...x }; };
@@ -250,7 +250,7 @@ function spin(s: State, now: number, r: Rng) {
 }
 
 function draw(s: State, kind: 'chance' | 'treasure', now: number, r: Rng, depth: number) {
-  const p = current(s), deck = kind === 'chance' ? CHANCE : TREASURE, [k, v] = deck[Math.floor(r() * deck.length)], others = alive(s).filter((q) => q !== p), n = board(s.world).squares.length;
+  const p = current(s), deck = kind === 'chance' ? CHANCE : TREASURE, [k, v] = deck[Math.floor(r() * deck.length)], others = alive(s).filter((q) => q !== p), n = board(s).squares.length;
   const built = (house: number) => stopsOf(s, p.id).reduce((a, i) => a + (s.owned[i].level === HOTEL ? house * 4 : s.owned[i].level * house), 0);
   const sum = k === 'repair' || k === 'street' ? built(v) : v;
   log(s, 'c_' + k, { p: p.id, v: sum }); s.card = { k, v: sum, p: p.id, n: s.logN };
@@ -260,8 +260,8 @@ function draw(s: State, kind: 'chance' | 'treasure', now: number, r: Rng, depth:
     case 'jail': toJail(s, p, { k, v: 0 }); return settled(s, now);
     case 'back': p.pos = (p.pos - v + n) % n; note(s, p, (p.pos + v) % n, 'back', v, { k, v }); return land(s, now, r, depth + 1);
     case 'airport': return go(ahead(s, p.pos, (i) => sq(s, i).kind === 'air'));
-    case 'top': return go(ahead(s, p.pos, (i) => i === board(s.world).groups.at(-1)!.at(-1)));
-    case 'first': return go(ahead(s, p.pos, (i) => i === board(s.world).groups[3][0]));
+    case 'top': return go(ahead(s, p.pos, (i) => i === board(s).groups.at(-1)!.at(-1)));
+    case 'first': return go(ahead(s, p.pos, (i) => i === board(s).groups[3][0]));
     case 'free': p.cards++; break;
     case 'gain': case 'gain2': case 'bank': case 'inherit': case 'sale': case 'prize': case 'refund': p.cash += v; break;
     case 'birthday': for (const q of others) { const x = Math.min(v, q.cash); q.cash -= x; p.cash += x; } break;
@@ -290,7 +290,7 @@ function land(s: State, now: number, r: Rng, depth = 0): void {
   settled(s, now);
 }
 /** The first tax square costs 200, the one before the last street 100. */
-export const taxAt = (s: State, i: number) => (i < board(s.world).squares.length / 2 ? 200 : 100);
+export const taxAt = (s: State, i: number) => (i < board(s).squares.length / 2 ? 200 : 100);
 export const canFly = (s: State) => s.world === 'worldwide' && sq(s, current(s).pos).kind === 'air' && airports(s, current(s).id).length > 1;
 /** The chance, in percent, that the next dig brings the mine down. */
 export const mineRisk = (digs: number) => 20 + digs * 10;
@@ -462,7 +462,7 @@ function gain(s: State, id: string, t: Omit<Trade, 'id' | 'until'>) {
 /** A computer player looks for a street that would complete one of its sets. */
 function propose(s: State, p: Player, now: number, r: Rng) {
   if (s.trades.some((t) => t.from === p.id) || r() > 0.35) return;
-  for (const g of board(s.world).groups) {
+  for (const g of board(s).groups) {
     const miss = g.filter((i) => s.owned[i]?.by !== p.id), i = miss[0];
     if (miss.length !== 1 || !s.owned[i] || !bare(s, i) || s.owned[i].mort) continue;
     const q = find(s, s.owned[i].by), spare = stopsOf(s, p.id).filter((x) => !g.includes(x) && bare(s, x) && !s.owned[x].mort && !fullSet(s, p.id, sq(s, x).group)).sort((a, b) => value(s, q.id, b) - value(s, q.id, a))[0];
@@ -476,7 +476,7 @@ function propose(s: State, p: Player, now: number, r: Rng) {
 function invest(s: State, p: Player, now: number, r: Rng) {
   const keep = 150 + Math.min(350, s.round * 20);
   for (let guard = 0; guard < 12; guard++) {
-    const w = board(s.world).groups.findIndex((_, g) => canWonder(s, p.id, g) && p.cash > wonderCost(g) + keep && board(s.world).groups[g][0] !== undefined && s.owned[board(s.world).groups[g][0]].level > 1);
+    const w = board(s).groups.findIndex((_, g) => canWonder(s, p.id, g) && p.cash > wonderCost(g) + keep && board(s).groups[g][0] !== undefined && s.owned[board(s).groups[g][0]].level > 1);
     if (w >= 0) { act(s, p.id, { t: 'wonder', g: w }, now, r); continue; }
     const i = stopsOf(s, p.id).filter((x) => canBuild(s, p.id, x) && p.cash >= costAt(s, x) + keep).sort((a, b) => (s.owned[a].level >= 3 ? 1 : 0) - (s.owned[b].level >= 3 ? 1 : 0) || rentAt(s, b, s.owned[b].level + 1) - rentAt(s, a, s.owned[a].level + 1))[0];
     if (i !== undefined) { act(s, p.id, { t: 'build', stop: i }, now, r); continue; }
@@ -493,7 +493,7 @@ function autoAct(s: State, now: number, r: Rng) {
       return go({ t: 'roll' });
     case 'offer': { const q = sq(s, p.pos); return go(p.cash >= q.price && (p.cash - q.price >= 100 || value(s, p.id, q.i) > q.price * 1.3) ? { t: 'buy' } : { t: 'pass' }); }
     case 'debt': raise(s, p, s.debt!.n); return go(p.cash >= s.debt!.n ? { t: 'settle' } : { t: 'giveUp' });
-    case 'fly': { const l = airports(s, p.id), cost = (i: number) => { let n = 0; const size = board(s.world).squares.length; for (let k = 2; k <= 12; k++) { const j = (i + k) % size, o = s.owned[j]; if (o && o.by !== p.id) n += rentAt(s, j) * (6 - Math.abs(7 - k)); } return n; }; return go({ t: 'fly', to: l.sort((a, b) => cost(a) - cost(b))[0] }); }
+    case 'fly': { const l = airports(s, p.id), cost = (i: number) => { let n = 0; const size = board(s).squares.length; for (let k = 2; k <= 12; k++) { const j = (i + k) % size, o = s.owned[j]; if (o && o.by !== p.id) n += rentAt(s, j) * (6 - Math.abs(7 - k)); } return n; }; return go({ t: 'fly', to: l.sort((a, b) => cost(a) - cost(b))[0] }); }
     case 'spin': return go({ t: 'spin' });
     case 'mine': return go(s.mine!.digs < 2 + (p.color % 2) ? { t: 'dig' } : { t: 'take' });
     case 'end': if (p.bot) { invest(s, p, now, r); propose(s, p, now, r); } return go({ t: 'end' });

@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { MAX_PLAYERS, WORLDS } from '../shared/boards';
+import { LAYOUT, MAX_PLAYERS, WORLDS } from '../shared/boards';
 import { act, asRules, current, join, newState, nextAlarm, rematch, RuleError, shift, tick, worth, type Action, type State } from '../shared/engine';
 import { PHRASES, REACTIONS } from '../shared/chat';
 import { actParty, alarmParty, GAMES, isParty, joinParty, LIMIT, need, newParty, rematchParty, shiftParty, tickParty, viewParty, type Kind, type Party, type Seat } from '../shared/party';
@@ -26,7 +26,7 @@ export class Room extends DurableObject<Env> {
         return;
       }
       if (this.s && !WORLDS.includes(this.s.world)) { this.s = null; await ctx.storage.deleteAll(); } // a room from the old game
-      if (this.s) { this.s.moves ??= []; this.s.moveN ??= 0; this.s.stop ??= []; this.s.rules = asRules(this.s.rules); this.s.pool ??= 0; this.s.paused ??= 0; this.s.clock ??= this.s.deadline; }
+      if (this.s) { if (this.s.status === 'lobby') this.s.layout = LAYOUT; this.s.moves ??= []; this.s.moveN ??= 0; this.s.stop ??= []; this.s.rules = asRules(this.s.rules); this.s.pool ??= 0; this.s.paused ??= 0; this.s.clock ??= this.s.deadline; }
     });
   }
 

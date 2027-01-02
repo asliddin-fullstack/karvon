@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { board, cell, placeOf, rentTable, WORLDS } from '../src/shared/boards';
+import { board, cell, landOf, placeOf, rentTable, WORLDS } from '../src/shared/boards';
 import { act, canBuild, CHANCE, current, fullSet, join, JACKPOT, minBid, newState, nextAlarm, rematch, rentAt, RULES, tick, TREASURE, WHEEL, worth, type State } from '../src/shared/engine';
 import { showMs } from '../src/shared/pace';
 
@@ -11,11 +11,11 @@ const duel = (o: Partial<State> = {}) => { const s = newState('ABCDEF', o); join
 const P = (s: State, id: string) => s.players.find((p) => p.id === id)!;
 const give = (s: State, id: string, ...l: number[]) => l.forEach((i) => { s.owned[i] = { by: id, level: 0, mort: false }; });
 const roll = (s: State, a: number, b: number, ...more: number[]) => { const l = [(a - 0.5) / 6, (b - 0.5) / 6, ...more]; act(s, current(s).id, { t: 'roll' }, 0, () => l.shift() ?? 0.5); };
-const at = (s: State, kind: string) => board(s.world).squares.find((q) => q.kind === kind)!.i;
+const at = (s: State, kind: string) => board(s).squares.find((q) => q.kind === kind)!.i;
 
 describe('boards', () => {
   for (const w of WORLDS) it(`${w} is complete`, () => {
-    const b = board(w), n = w === 'worldwide' ? 48 : 40, streets = b.squares.filter((q) => q.kind === 'street');
+    const b = board(w), n = w === 'worldwide' ? 52 : 44, streets = b.squares.filter((q) => q.kind === 'street');
     expect(b.squares.length).toBe(n); expect(new Set(streets.map((q) => q.place)).size).toBe(streets.length);
     for (const q of b.squares) if (q.place) for (const l of ['en', 'ru', 'uz'] as const) expect(placeOf(q.place, l)).toBeTruthy();
     for (const q of streets) expect(rentTable(q.price)?.length, String(q.price)).toBe(6);
@@ -38,7 +38,7 @@ describe('classic rules', () => {
     act(s, bob.id, { t: 'figure', c: 1 }, 0, rng(1)); expect(bob.color).toBe(1); expect(s.players[1].color).toBe(9);
     expect(() => act(s, bob.id, { t: 'figure', c: 0 }, 0, rng(1))).toThrow('figure'); expect(() => act(s, bob.id, { t: 'figure', c: 16 }, 0, rng(1))).toThrow('phase');
   });
-  it('pays 200 for passing START', () => { const s = duel(); P(s, 'p1').pos = 38; roll(s, 1, 2); expect(P(s, 'p1').pos).toBe(1); expect(P(s, 'p1').cash).toBe(1700); expect(s.phase).toBe('offer'); });
+  it('pays 200 for passing START', () => { const s = duel(); P(s, 'p1').pos = 42; roll(s, 1, 2); expect(P(s, 'p1').pos).toBe(1); expect(P(s, 'p1').cash).toBe(1700); expect(s.phase).toBe('offer'); });
   it('sells a street, then charges visitors', () => {
     const s = duel(); roll(s, 1, 2); expect(P(s, 'p1').pos).toBe(3); act(s, 'p1', { t: 'buy' }, 0, rng(1)); expect(P(s, 'p1').cash).toBe(1440);
     act(s, 'p1', { t: 'end' }, 0, rng(1)); roll(s, 1, 2); expect(P(s, 'p2').cash).toBe(1496); expect(P(s, 'p1').cash).toBe(1444);
@@ -80,8 +80,8 @@ describe('classic rules', () => {
   });
   it('waits while a player raises money, then pays', () => {
     const s = duel(), g = board('classic').groups[7]; give(s, 'p2', ...g); s.owned[g[0]].level = s.owned[g[1]].level = 1; give(s, 'p1', 1, 3, 12); P(s, 'p1').cash = 100; P(s, 'p1').pos = g[0] - 3;
-    roll(s, 1, 2); expect(s.phase).toBe('debt'); expect(s.debt!.n).toBe(175); expect(() => act(s, 'p1', { t: 'settle' }, 0, rng(1))).toThrow('cash'); expect(() => act(s, 'p1', { t: 'end' }, 0, rng(1))).toThrow('phase');
-    act(s, 'p1', { t: 'raise' }, 0, rng(1)); act(s, 'p1', { t: 'settle' }, 0, rng(1)); expect(P(s, 'p2').cash).toBe(1675); expect(P(s, 'p1').cash).toBeGreaterThanOrEqual(0); expect(s.phase).toBe('end');
+    roll(s, 1, 2); expect(s.phase).toBe('debt'); expect(s.debt!.n).toBe(160); expect(() => act(s, 'p1', { t: 'settle' }, 0, rng(1))).toThrow('cash'); expect(() => act(s, 'p1', { t: 'end' }, 0, rng(1))).toThrow('phase');
+    act(s, 'p1', { t: 'raise' }, 0, rng(1)); act(s, 'p1', { t: 'settle' }, 0, rng(1)); expect(P(s, 'p2').cash).toBe(1660); expect(P(s, 'p1').cash).toBeGreaterThanOrEqual(0); expect(s.phase).toBe('end');
   });
   it('hands everything to the creditor after bankruptcy, and the last player wins', () => {
     const s = duel(), g = board('classic').groups[7]; give(s, 'p2', ...g); s.owned[g[0]].level = s.owned[g[1]].level = 5; give(s, 'p1', 3); P(s, 'p1').cash = 100; P(s, 'p1').pos = g[0] - 3;
@@ -97,7 +97,7 @@ describe('classic rules', () => {
   });
   it('plays every card of both decks without breaking', () => {
     for (const [kind, deck] of [['chance', CHANCE], ['treasure', TREASURE]] as const) deck.forEach(([k], i) => {
-      const s = duel(); P(s, 'p1').pos = at(s, kind) - 3; if (P(s, 'p1').pos < 0) P(s, 'p1').pos += 40; roll(s, 1, 2, pick(i, deck.length));
+      const s = duel(); P(s, 'p1').pos = at(s, kind) - 3; if (P(s, 'p1').pos < 0) P(s, 'p1').pos += 44; roll(s, 1, 2, pick(i, deck.length));
       expect(s.card?.k).toBeTruthy(); expect(s.log.some((l) => l.k === 'c_' + k)).toBe(true); expect(['end', 'offer', 'debt']).toContain(s.phase);
     });
   });
@@ -202,4 +202,15 @@ describe('time', () => {
 it('another round: the same room opens again, and a friend can join', () => {
   const s = duel({ world: 'wheel' }); act(s, 'p1', { t: 'stop', on: true } as never, 1, () => 0.5); act(s, 'p2', { t: 'stop', on: true } as never, 1, () => 0.5); expect(s.status).toBe('done'); const n = rematch(s, 'p2', (p) => p.id === 'p2');
   expect([n.status, n.code, n.world, n.host, n.players.map((p) => [p.id, p.uid, p.cash, p.place])]).toEqual(['lobby', 'ABCDEF', 'wheel', 'p2', [['p2', 2, 1500, 0]]]); const f = join(n, 3, 'Carl'); expect(f.id).toBe('p3'); act(n, 'p2', { t: 'start' }, 5, () => 0.5); expect(n.status).toBe('play');
+});
+
+describe('layouts of the boards', () => {
+  it.each(WORLDS)('%s has nine squares across, a German set and a name for every set', (w) => {
+    const b = board(w), germans = b.groups.findIndex((_, g) => landOf(b, g, 'en') === 'Germany'); expect(b.w).toBe(9); expect(b.lands.length).toBe(b.groups.length); expect(b.lands.every(Boolean)).toBe(true);
+    expect(b.groups[germans].map((i) => b.squares[i].place).includes('berlin')).toBe(true); expect(b.groups.every((l) => l.length > 1 && l.every((i) => b.squares[i].price > 0 && rentTable(b.squares[i].price)))).toBe(true);
+  });
+  it.each(WORLDS)('%s: a game from before the change stays on the old board', (w) => {
+    const s = newState('OLD', { world: w }); delete s.layout; const b = board(s); expect(b.w).toBe(7); expect(b.squares.length).toBe(w === 'worldwide' ? 48 : 40); expect(b.lands.length).toBe(b.groups.length); expect(b.lands.every(Boolean)).toBe(true);
+    expect(b.squares.filter((q) => q.kind === 'street').every((q) => q.price > 0 && q.place && rentTable(q.price))).toBe(true); expect(board(newState('NEW', { world: w })).w).toBe(9);
+  });
 });

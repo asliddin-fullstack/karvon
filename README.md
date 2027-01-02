@@ -66,11 +66,11 @@ Each game has its own painted characters, computer players, chat and voice. When
 
 | Board | Squares | Players | What is special |
 |---|---|---|---|
-| Classic | 40 | 12 | The classic rules |
-| Mr. Worldwide | 48 | 15 | Fly between airports you own |
-| World Wonders | 40 | 12 | Finish a set and build a wonder that doubles its rent |
-| Lucky Wheel | 40 | 12 | Twelve prizes and traps, from a free street to a storm; taxes and fines grow the jackpot |
-| Death Valley | 40 | 12 | Dig for gold, but the mine may fall in |
+| Classic | 44 | 12 | The classic rules |
+| Mr. Worldwide | 52 | 15 | Fly between airports you own |
+| World Wonders | 44 | 12 | Finish a set and build a wonder that doubles its rent |
+| Lucky Wheel | 44 | 12 | Twelve prizes and traps, from a free street to a storm; taxes and fines grow the jackpot |
+| Death Valley | 44 | 12 | Dig for gold, but the mine may fall in |
 
 ## How it works
 

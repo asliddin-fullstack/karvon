@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { board, canOwn, houseCost, MAX_PLAYERS, placeOf, rentTable, WONDERS, WORLDS, worldName, type Lang, type Square, type World } from '../shared/boards';
+import { board, canOwn, houseCost, landOf, LAYOUT, MAX_PLAYERS, placeOf, rentTable, WONDERS, WORLDS, worldName, type Lang, type Square, type World } from '../shared/boards';
 import { speed } from '../shared/pace';
 import { REACTIONS } from '../shared/chat';
 import { AIR_RENT, canBuild, canMortgage, canRaise, canSell, canTrade, canWonder, costAt, FIGURES, fullSet, hasWonder, HOTEL, minBid, mineRisk, mortgageOf, redeemCost, rentAt, RULES, stopsOf, voters, taxAt, wonderCost, worth, MAX_DIGS, WHEEL, type LogItem, type Rules, type State } from '../shared/engine';
@@ -100,25 +100,26 @@ function Lobby({ live, send }: { live: Live; send: Send }) {
 type Player = View['players'][number];
 const nameOf = (v: View, id?: string) => v.players.find((p) => p.id === id)?.name ?? '';
 function squareName(w: World, q: Square, t: Texts, lang: Lang, short = false) { return q.kind === 'street' ? placeOf(q.place, lang) : q.kind === 'air' && !short ? fill(t.airOf, { s: placeOf(q.place, lang) }) : t.K[q.kind]; }
-const placeName = (v: View, i: number, t: Texts, lang: Lang) => squareName(v.world, board(v.world).squares[i], t, lang);
-const wonderName = (g: number, lang: Lang) => WONDERS[g].n[{ en: 0, ru: 1, uz: 2 }[lang]];
+const placeName = (v: View, i: number, t: Texts, lang: Lang) => squareName(v.world, board(v).squares[i], t, lang);
+/** On the old layout there was no German set, so the Colosseum was wonder number 7. */
+const wonderName = (v: View, g: number, lang: Lang) => WONDERS[v.layout !== LAYOUT && g === 7 ? 8 : g].n[{ en: 0, ru: 1, uz: 2 }[lang]];
 const prizeText = (v: View, x: { k: string; v?: number; s?: number; q?: string }, t: Texts, lang: Lang) => fill(t.WT[x.k] ?? '', { v: num(x.v ?? 0), s: x.s === undefined ? '' : placeName(v, x.s, t, lang), q: nameOf(v, x.q) });
 function said(v: View, l: LogItem, t: Texts, lang: Lang) {
   if (l.k.startsWith('c_')) return `${nameOf(v, l.p)}: ${fill(t.CT[l.k.slice(2)] ?? '', { v: l.v })}`;
   if (l.k.startsWith('w_')) return `${nameOf(v, l.p)}: ${prizeText(v, { ...l, k: l.k.slice(2) }, t, lang)}`;
-  return fill(t.L[l.k] ?? '', { p: nameOf(v, l.p), q: nameOf(v, l.q), s: l.s === undefined ? '' : placeName(v, l.s, t, lang), v: l.k === 'go' ? l.v : num(l.v ?? 0), w: l.k === 'wonder' ? wonderName(l.v!, lang) : '' });
+  return fill(t.L[l.k] ?? '', { p: nameOf(v, l.p), q: nameOf(v, l.q), s: l.s === undefined ? '' : placeName(v, l.s, t, lang), v: l.k === 'go' ? l.v : num(l.v ?? 0), w: l.k === 'wonder' ? wonderName(v, l.v!, lang) : '' });
 }
 
 /** The front of a title deed: picture, price, name and the rent table. */
 function Deed({ v, i }: { v: View; i: number }) {
-  const { t, lang } = use(), s = v as unknown as State, b = board(v.world), q = b.squares[i], o = v.owned[i], ink = q.kind === 'street' ? GROUP[q.group] : '#3b3532', name = placeName(v, i, t, lang);
+  const { t, lang } = use(), s = v as unknown as State, b = board(v), q = b.squares[i], o = v.owned[i], ink = q.kind === 'street' ? GROUP[q.group] : '#3b3532', name = placeName(v, i, t, lang);
   const art = q.place && pic('places/' + q.place) ? q.place : '', airs = b.squares.filter((x) => x.kind === 'air').length, have = o && !o.mort && q.kind === 'air' ? stopsOf(s, o.by).filter((x) => b.squares[x].kind === 'air').length : 0;
   const rows: [string, string, boolean][] = q.kind === 'street' ? [[t.RT[0], num(rentTable(q.price)[0]), !!o && !o.level && !(v.rules.double && fullSet(s, o.by, q.group))], ...(v.rules.double ? [[t.RT[1], num(rentTable(q.price)[0] * 2), !!o && !o.level && fullSet(s, o.by, q.group)] as [string, string, boolean]] : []), ...[1, 2, 3, 4, 5].map((l): [string, string, boolean] => [t.RT[l + 1], num(rentTable(q.price)[l]), o?.level === l])]
     : q.kind === 'air' ? Array.from({ length: airs }, (_, k) => [fill(t.airN, { v: k + 1 }), num(AIR_RENT[k + 1]), have === k + 1]) : [[t.utilOne, '', false], [t.utilTwo, '', false]];
   return <div className="deed paper" style={paper('#f5ecdc', ink, DEED)}><div className="dh"><small>{t.deed}</small><small>{o ? `${t.owner}: ${nameOf(v, o.by)}` : t.free}</small></div>{art && <Print n={art} />}
-    <div className={'dt' + (art ? '' : ' tall')}><div className="seal"><Rosette c={ink} n={11} a={0.7} f={3.4} k={24} />{q.kind === 'street' ? <strong>{num(q.price)}</strong> : <Sign k={q.kind} />}</div><div><h1>{name}</h1><p>{q.kind === 'street' ? fill(t.oneOf, { v: b.groups[q.group].length }) : num(q.price)}</p></div></div><Band c={ink} />
+    <div className={'dt' + (art ? '' : ' tall')}><div className="seal"><Rosette c={ink} n={11} a={0.7} f={3.4} k={24} />{q.kind === 'street' ? <strong>{num(q.price)}</strong> : <Sign k={q.kind} />}</div><div><h1>{name}</h1><p>{q.kind === 'street' ? `${landOf(b, q.group, lang)}. ${fill(t.oneOf, { v: b.groups[q.group].length })}` : num(q.price)}</p></div></div><Band c={ink} />
     <dl className={q.kind === 'power' || q.kind === 'water' ? 'one' : ''}>{rows.map(([a, x, on]) => <div key={a} className={on && !o!.mort ? 'on' : ''}><dt>{a}</dt><dd>{x}</dd></div>)}{q.kind === 'street' && <div><dt>{t.houseCost}</dt><dd>{num(houseCost(q.group))}</dd></div>}</dl>
-    {o?.mort && <p className="stamp">{t.mortgaged}</p>}{o && q.kind === 'street' && hasWonder(s, o.by, q.group) && <p className="stamp">★ {fill(t.wonderIs, { w: wonderName(q.group, lang) })}</p>}</div>;
+    {o?.mort && <p className="stamp">{t.mortgaged}</p>}{o && q.kind === 'street' && hasWonder(s, o.by, q.group) && <p className="stamp">★ {fill(t.wonderIs, { w: wonderName(v, q.group, lang) })}</p>}</div>;
 }
 /** What the owner can do with a street now. */
 function Works({ v, i, me, send }: { v: View; i: number; me: Player; send: Send }) {
@@ -130,17 +131,17 @@ function Works({ v, i, me, send }: { v: View; i: number; me: Player; send: Send 
     {o.mort && <button className="main" disabled={!quiet || me.cash < redeemCost(s, i)} onClick={() => send({ t: 'redeem', stop: i })}>{fill(t.redeem, { v: num(redeemCost(s, i)) })}</button>}</div>;
 }
 function SquareSheet({ v, i, me, send, close }: { v: View; i: number; me: Player; send: Send; close: () => void }) {
-  const { t, lang } = use(), q = board(v.world).squares[i], here = v.players.filter((p) => !p.out && p.pos === i);
+  const { t, lang } = use(), q = board(v).squares[i], here = v.players.filter((p) => !p.out && p.pos === i);
   return <Sheet title={placeName(v, i, t, lang)} close={close}>{canOwn(q) ? <><Deed v={v} i={i} /><Works v={v} i={i} me={me} send={send} /></> : <div className="about">{q.kind !== 'spin' && <Sign k={q.kind} />}<p>{q.kind === 'holiday' && v.rules.vacation ? fill(t.pool, { v: num(v.pool) }) : fill(t.KD[q.kind], { v: num(taxAt(v as unknown as State, i)) })}</p>{q.kind === 'spin' && <><b>{fill(t.jackpot, { v: num(v.jackpot) })}</b><ul className="prizes" aria-label={t.onWheel}>{WHEEL.map((k, n) => <li key={k}><PrizeSign k={n} />{t.WD[k]}</li>)}</ul></>}</div>}
     {here.length > 0 && <div className="parade small">{here.map((p) => <span key={p.id}><Figure c={p.color} />{p.name}</span>)}</div>}</Sheet>;
 }
 /** Everything somebody owns, set by set: full sets first, finished ones last. */
 function Estate({ v, me, send, pick, close }: { v: View; me: Player; send: Send; pick: (i: number) => void; close: () => void }) {
-  const { t, lang } = use(), s = v as unknown as State, b = board(v.world), all = stopsOf(s, me.id).sort((x, y) => x - y), turn = v.players[v.turn].id === me.id && !v.paused, quiet = turn && ['roll', 'end'].includes(v.phase), may = quiet || (turn && ['debt', 'offer'].includes(v.phase)), utils = all.filter((x) => ['power', 'water'].includes(b.squares[x].kind)).length;
+  const { t, lang } = use(), s = v as unknown as State, b = board(v), all = stopsOf(s, me.id).sort((x, y) => x - y), turn = v.players[v.turn].id === me.id && !v.paused, quiet = turn && ['roll', 'end'].includes(v.phase), may = quiet || (turn && ['debt', 'offer'].includes(v.phase)), utils = all.filter((x) => ['power', 'water'].includes(b.squares[x].kind)).length;
   const sets = [...b.groups.map((l, g) => { const own = l.filter((i) => v.owned[i]?.by === me.id), full = fullSet(s, me.id, g), done = full && l.every((i) => v.owned[i].level === HOTEL); return { g, own, full, done, size: l.length, rank: done ? 3 : full ? 0 : 1 }; }), { g: -1, own: all.filter((i) => b.squares[i].kind !== 'street'), full: false, done: false, size: 0, rank: 2 }].filter((x) => x.own.length).sort((x, y) => x.rank - y.rank || y.own.length / (y.size || 9) - x.own.length / (x.size || 9));
   return <Sheet title={t.myStops} close={close}><p className="sum"><span>{t.cash} <b>{num(me.cash)}</b></span><span>{t.worth} <b>{num(worth(s, me.id))}</b></span>{me.cards > 0 && <span>{fill(t.cards, { v: me.cards })}</span>}{!!me.shield && <span>{fill(t.shields, { v: me.shield })}</span>}</p>{!quiet && all.length > 0 && <p className="hint">{t.buildHint}</p>}
-    {sets.map(({ g, own, full, done, size }) => <section key={g} className={'set' + (full ? ' full' : '')} style={{ '--g': GROUP[g] ?? '#3b3532' } as React.CSSProperties}><header><b>{g < 0 ? t.others : done ? t.setDone : full ? t.setFull : fill(t.setPart, { v: own.length, n: size })}</b>{full && !done && <span>{t.houseCost} {num(houseCost(g))}</span>}</header>
-      {canWonder(s, me.id, g) && <button className="main wonder" disabled={!quiet || me.cash < wonderCost(g)} onClick={() => send({ t: 'wonder', g })}>★ {fill(t.wonderBuy, { w: wonderName(g, lang), v: num(wonderCost(g)) })}</button>}
+    {sets.map(({ g, own, full, done, size }) => <section key={g} className={'set' + (full ? ' full' : '')} style={{ '--g': GROUP[g] ?? '#3b3532' } as React.CSSProperties}><header><b>{g < 0 ? t.others : landOf(b, g, lang)}</b>{g >= 0 && <small>{done ? t.setDone : full ? t.setFull : fill(t.setPart, { v: own.length, n: size })}</small>}{full && !done && <span>{t.houseCost} {num(houseCost(g))}</span>}</header>
+      {canWonder(s, me.id, g) && <button className="main wonder" disabled={!quiet || me.cash < wonderCost(g)} onClick={() => send({ t: 'wonder', g })}>★ {fill(t.wonderBuy, { w: wonderName(v, g, lang), v: num(wonderCost(g)) })}</button>}
       {own.map((i) => { const q = b.squares[i], o = v.owned[i]; return <div key={i} className="lot"><button className="plain" onClick={() => pick(i)}><b>{placeName(v, i, t, lang)}</b><small>{o.mort ? t.mortgaged : q.kind === 'power' || q.kind === 'water' ? (utils > 1 ? t.utilTwo : t.utilOne) : `${t.rent} ${num(rentAt(s, i))}`}</small></button><Houses n={o.level} />
         {o.mort ? <button className="mini" disabled={!quiet || me.cash < redeemCost(s, i)} onClick={() => send({ t: 'redeem', stop: i })}>{t.redeemS}<small>−{num(redeemCost(s, i))}</small></button> : canMortgage(s, me.id, i) ? <button className="mini" disabled={!may} onClick={() => send({ t: 'mortgage', stop: i })}>{t.mortgageS}<small>+{num(mortgageOf(s, i))}</small></button> : null}
         {o.level > 0 && <button className="mini" aria-label={fill(t.sellHouse, { v: num(costAt(s, i) / 2) })} disabled={!may || !canSell(s, me.id, i)} onClick={() => send({ t: 'sell', stop: i })}><Icon n="minus" /></button>}{full && o.level < HOTEL && <button className="mini main" aria-label={fill(o.level === HOTEL - 1 ? t.toHotel : t.toHouse, { v: num(costAt(s, i)) })} disabled={!quiet || !canBuild(s, me.id, i) || me.cash < costAt(s, i)} onClick={() => send({ t: 'build', stop: i })}><Icon n="plus" /></button>}</div>; })}</section>)}
@@ -153,19 +154,19 @@ function TradeSheet({ v, me, send, close }: { v: View; me: Player; send: Send; c
   if (!other) return null;
   const side = (p: Player, label: string, list: number[], set: (x: number[]) => void, n: number, setN: (x: number) => void, key: string) => <div className="half"><Who p={p} label={label} />
     <input type="range" aria-label={`${p.name}: ${t.money}`} min={0} max={Math.ceil(p.cash / 10) * 10} step={10} value={n} onChange={(e) => setN(Math.min(p.cash, +e.target.value))} /><label className="sumbox">$<input id={key} inputMode="numeric" aria-label={`${p.name}: ${t.money}`} value={n || ''} placeholder="0" onChange={(e) => setN(Math.min(p.cash, +e.target.value.replace(/\D/g, '')))} /><small>/ {num(p.cash)}</small></label>
-    <div className="lots">{stopsOf(s, p.id).sort((x, y) => +canTrade(s, y) - +canTrade(s, x) || x - y).map((i) => <button type="button" key={i} disabled={!canTrade(s, i)} aria-pressed={list.includes(i)} style={{ '--g': GROUP[board(v.world).squares[i].group] ?? '#3b3532' } as React.CSSProperties} onClick={() => set(list.includes(i) ? list.filter((x) => x !== i) : [...list, i])}><i className="sw" /><span>{placeName(v, i, t, lang)}</span><Houses n={v.owned[i].level} /></button>)}{!stopsOf(s, p.id).length && <p className="hint">{t.noLots}</p>}</div></div>;
+    <div className="lots">{stopsOf(s, p.id).sort((x, y) => +canTrade(s, y) - +canTrade(s, x) || x - y).map((i) => <button type="button" key={i} disabled={!canTrade(s, i)} aria-pressed={list.includes(i)} style={{ '--g': GROUP[board(v).squares[i].group] ?? '#3b3532' } as React.CSSProperties} onClick={() => set(list.includes(i) ? list.filter((x) => x !== i) : [...list, i])}><i className="sw" /><span>{placeName(v, i, t, lang)}</span><Houses n={v.owned[i].level} /></button>)}{!stopsOf(s, p.id).length && <p className="hint">{t.noLots}</p>}</div></div>;
   return <Sheet title={t.trade} close={close}>{others.length > 1 && <div className="pick" role="group" aria-label={t.tradeWith}>{others.map((p) => <button key={p.id} aria-pressed={p.id === other.id} style={{ '--own': COLORS[p.color] } as React.CSSProperties} onClick={() => { setTo(p.id); setGet([]); setB(0); }}><Figure c={p.color} /><span>{p.name}</span></button>)}</div>}
     <div className="deal">{side(me, t.youGive, give, setGive, Math.min(a, me.cash), setA, 'give')}<i className="mid-line"><Icon n="swap" /></i>{side(other, t.youGet, get, setGet, Math.min(b, other.cash), setB, 'get')}</div>
     <div className="stick"><button className="main" disabled={!give.length && !get.length} onClick={() => { send({ t: 'trade', to: other.id, give, get, giveCash: Math.min(a, me.cash), getCash: Math.min(b, other.cash) }); close(); }}><Icon n="send" />{t.send}</button></div></Sheet>;
 }
 /** An offer from somebody else, in the same two halves: first what I give, then what I get. */
 function Offer({ v, me, x, act }: { v: View; me: Player; x: View['trades'][number]; act: Send }) {
-  const { t, lang } = use(), from = v.players.find((p) => p.id === x.from)!, half = (p: Player, label: string, l: number[], c: number) => <div className="half"><Who p={p} label={label} /><div className="lots">{c > 0 && <p><b>{num(c)}</b></p>}{l.map((i) => <p key={i} style={{ '--g': GROUP[board(v.world).squares[i].group] ?? '#3b3532' } as React.CSSProperties}><i className="sw" />{placeName(v, i, t, lang)}</p>)}{!c && !l.length && <p>{t.nothing}</p>}</div></div>;
+  const { t, lang } = use(), from = v.players.find((p) => p.id === x.from)!, half = (p: Player, label: string, l: number[], c: number) => <div className="half"><Who p={p} label={label} /><div className="lots">{c > 0 && <p><b>{num(c)}</b></p>}{l.map((i) => <p key={i} style={{ '--g': GROUP[board(v).squares[i].group] ?? '#3b3532' } as React.CSSProperties}><i className="sw" />{placeName(v, i, t, lang)}</p>)}{!c && !l.length && <p>{t.nothing}</p>}</div></div>;
   return <div className="offer paper" style={paper('#f5ecdc', '#3b2a1c')} role="alertdialog" aria-label={t.trade}><b>{fill(t.offers, { p: from.name })}</b><div className="deal">{half(me, t.youGive, x.get, x.getCash)}<i className="mid-line"><Icon n="swap" /></i>{half(from, t.youGet, x.give, x.giveCash)}</div><div className="row two"><button className="main" onClick={() => act({ t: 'accept', id: x.id })}>{t.accept}</button><button onClick={() => act({ t: 'reject', id: x.id })}>{t.reject}</button></div></div>;
 }
 /** The moment of landing on something for sale: the squares close up, and the deed. */
 function Landing({ v, me, skew, act, hide }: { v: View; me: Player; skew: number; act: Send; hide: () => void }) {
-  const { t, lang } = use(), b = board(v.world), n = b.squares.length, q = b.squares[me.pos], look = LOOK[v.world];
+  const { t, lang } = use(), b = board(v), n = b.squares.length, q = b.squares[me.pos], look = LOOK[v.world];
   return <div className="landing"><div className="zoom paper" style={paper(look.pa, look.ink)}>{[-1, 0, 1, 2].map((d) => { const x = b.squares[(me.pos + d + n) % n], ps = v.players.filter((p) => !p.out && p.pos === x.i && p.id !== me.id).slice(0, 2); return <div key={d} style={{ '--g': GROUP[x.group] } as React.CSSProperties}>{x.kind === 'street' ? <s /> : <Sign k={x.kind} />}<b>{squareName(v.world, x, t, lang, true)}</b>{x.price > 0 && <small>{num(x.price)}</small>}<span>{ps.map((p) => <Figure key={p.id} c={p.color} />)}{d === 0 && <Figure c={me.color} cls="big" />}</span></div>; })}<div className="dc"><Die n={v.dice[0]} /><Die n={v.dice[1]} /></div></div>
     {v.card && v.card.p === me.id && <p className="from">{fill(t.CT[v.card.k], { v: v.card.v })}</p>}<Deed v={v} i={q.i} />
     <div className="row two"><button className="main" disabled={me.cash < q.price} onClick={() => act({ t: 'buy' })}>{fill(t.buyFor, { v: num(q.price) })}</button><button className="teal" onClick={() => act({ t: 'pass' })}>{v.rules.auction ? t.auction : t.skip}</button></div>
@@ -179,7 +180,7 @@ function Cash({ n }: { n: number }) {
   return <b>{num(n)}{d[0] !== 0 && <em key={d[1]} className={d[0] > 0 ? 'up' : 'down'}>{d[0] > 0 ? '+' : '−'}{num(Math.abs(d[0]))}</em>}</b>;
 }
 function Game({ live, send, home }: { live: Live; send: Send; home: () => void }) {
-  const { t, lang } = use(), { v, scene, toss } = useStage(live.s!, live.me), s = v as unknown as State, me = v.players.find((p) => p.id === live.me)!, cur = v.players[v.turn], mine = cur.id === me.id && !me.out, b = board(v.world), look = LOOK[v.world];
+  const { t, lang } = use(), { v, scene, toss } = useStage(live.s!, live.me), s = v as unknown as State, me = v.players.find((p) => p.id === live.me)!, cur = v.players[v.turn], mine = cur.id === me.id && !me.out, b = board(v), look = LOOK[v.world];
   const [stop, setStop] = useState<number | null>(null), [sheet, setSheet] = useState(''), [hidden, setHidden] = useState(-1), [seen, setSeen] = useState(live.lines.length ? live.lines.at(-1)!.n : 0), last = live.lines.at(-1)?.n ?? 0;
   const [sent, setSent] = useState<View | null>(null), strip = useRef<HTMLDivElement>(null), turn = useRef({ n: 0, turns: 0, at: 0 }); // turn: where the lucky wheel stands
   useEffect(() => { if (sheet === 'chat') setSeen(last); }, [sheet, last]);

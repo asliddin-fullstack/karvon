@@ -6,7 +6,7 @@ export const pic = (name: string): string | undefined => files[`./pics/${name}.w
 /** Each player is a small bronze statue on a base in their own colour. The number is Player.color. */
 const FIGURE = ['lion', 'champion', 'horse', 'eagle', 'stag', 'camel', 'knight', 'dancer', 'wolf', 'griffin', 'elephant', 'bull', 'owl', 'cat', 'bear', 'ram', 'champion']; // the last one is only for games that began with 17 figures
 export const COLORS = ['#dc0030', '#0a6bff', '#ffd21a', '#0a8f2e', '#8a15e0', '#ff2fd0', '#00d5f5', '#ff8400', '#7df01a', '#0a0f86', '#7a4200', '#141414', '#ffffff', '#cf9dff', '#006a78', '#a3a184', '#6b0a45']; // as far apart as 17 colours can be
-export const GROUP = ['#7a4f35', '#5c93a6', '#b85a77', '#d07a2c', '#b5352a', '#d3a324', '#3f7a4e', '#24508c', '#6d4a8c', '#2e2a28'];
+export const GROUP = ['#7a4f35', '#5c93a6', '#b85a77', '#d07a2c', '#b5352a', '#d3a324', '#3f7a4e', '#24508c', '#6d4a8c', '#2e2a28', '#1f7f86'];
 /** Paper, ink, and the engraving in the middle of each board. */
 export const LOOK: Record<World, { pa: string; ink: string; pic: string; note: string; at: string }> = {
   classic: { pa: '#dfe6d2', ink: '#17402f', pic: 'arch', note: 'arch', at: '50% 30%' }, worldwide: { pa: '#d5e0e6', ink: '#173a5e', pic: 'harbor', note: 'harbor', at: '60% 55%' },
