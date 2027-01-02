@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { claim, dayOf, isOwner, readStats, statsText } from '../src/worker/stats';
+import { claim, dayOf, isOwner, readStats, statsTables, statsText } from '../src/worker/stats';
 
 /** A real SQLite database with the real migrations, dressed up as D1. */
 function make() {
@@ -21,7 +21,8 @@ describe('/stats', () => {
     q.exec(`INSERT INTO results VALUES ('g1', 1, 1, 3, 2, 0, 0, 'mafia', ${t0}), ('g1', 2, 2, 3, 2, 0, 0, 'mafia', ${t0}), ('g2', 1, 1, 3, 1, 0, 0, 'wheel', ${t0 - 1}), ('g3', 1, 1, 3, 1, 0, 0, 'mafia', 5)`);
     const s = await readStats(db, now);
     expect(s).toMatchObject({ people: 4, fresh: 1, freshWeek: 2, today: 2, week: 3, only: 1, players: 2, games: 3, gamesToday: 1, gamesWeek: 2, friends: 1 }); expect(s.top[0]).toMatchObject({ world: 'mafia', n: 2 });
-    for (const l of ['en', 'ru', 'uz'] as const) { const x = statsText(s, l); expect(x).not.toMatch(/undefined|NaN/); expect(x).toContain('11.01 ██████████ 2'); expect(x).toContain('05.01 █████····· 1'); }
+    for (const l of ['en', 'ru', 'uz'] as const) { const x = statsText(s, l); expect(x).not.toMatch(/undefined|NaN/); expect(x).toContain('11.01 ██████████ 2'); expect(x).toContain('05.01 █████····· 1');
+      const y = statsTables(s, l); expect(y).not.toMatch(/undefined|NaN/); expect(y.match(/<table/g)).toHaveLength(3); expect(y).toContain('<td align="left">11.01</td><td align="right">2</td><td align="right">1</td>'); expect(y).toContain('<td align="left">10.01</td><td align="right">1</td><td align="right">1</td>'); }
   });
   it('works on an empty database', async () => { const { db } = make(); expect(statsText(await readStats(db, now), 'en')).toContain('Opened the app: <b>0</b>'); });
   it('has one owner, made by a code that works once', async () => {

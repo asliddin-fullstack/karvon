@@ -7,7 +7,7 @@ import { whoIs } from './auth';
 import { backOf, score } from './backs';
 import type { Env } from './env';
 import type { Room } from './room';
-import { claim, dayOf, isOwner, readStats, statsText } from './stats';
+import { claim, dayOf, isOwner, readStats, statsTables, statsText } from './stats';
 import { asLang, CODE, inviteCard, BOT_TEXT, onUpdate, ownerMenu, roomLink, sendFilm, telegram } from './telegram';
 export { Room } from './room';
 
@@ -85,7 +85,8 @@ async function owner(m: any, env: Env): Promise<boolean> {
   if (code ? !(await claim(env.DB, code, id)) : !asks || !(await isOwner(env.DB, id))) return false;
   if (code) await ownerMenu(env.TELEGRAM_BOT_TOKEN, m.chat.id).catch((e) => console.warn('menu', String(e)));
   const lang = asLang((await env.DB.prepare('SELECT lang FROM users WHERE id = ?').bind(id).first<{ lang: string | null }>())?.lang ?? m.from.language_code);
-  await telegram(env.TELEGRAM_BOT_TOKEN, 'sendMessage', { chat_id: m.chat.id, text: statsText(await readStats(env.DB, Date.now()), lang), parse_mode: 'HTML' }); return true;
+  const s = await readStats(env.DB, Date.now()); // real tables; a plain message if Telegram does not take them
+  await telegram(env.TELEGRAM_BOT_TOKEN, 'sendRichMessage', { chat_id: m.chat.id, rich_message: { html: statsTables(s, lang) } }).catch((e) => { console.warn('tables', String(e)); return telegram(env.TELEGRAM_BOT_TOKEN, 'sendMessage', { chat_id: m.chat.id, text: statsText(s, lang), parse_mode: 'HTML' }); }); return true;
 }
 
 export default {

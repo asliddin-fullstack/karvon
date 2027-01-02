@@ -9,9 +9,9 @@ export async function telegram<T>(token: string, method: string, body: object = 
 }
 export const asLang = (x: unknown): Lang => (x === 'ru' || x === 'uz' ? x : 'en');
 export const BOT_TEXT = {
-  en: { hi: 'Welcome to Sky Games! Six games for friends: Monopoly, Mafia, Bunker, Durak, Burkozyol and Above the Clouds.', open: 'Open the game', invited: 'You are invited to a game in Sky Games. Tap to take your seat.', join: 'Join the game', card: '{p} is holding a seat for you.\nGame: {b}', turn: 'It is your turn in Sky Games!', play: 'Play' },
-  ru: { hi: 'Добро пожаловать в Sky Games! Шесть игр для друзей: Монополия, Мафия, Бункер, Дурак, Буркозёл и Выше облаков.', open: 'Открыть игру', invited: 'Вас пригласили в игру в Sky Games. Нажмите, чтобы занять место.', join: 'Войти в игру', card: '{p} держит для вас место.\nИгра: {b}', turn: 'Ваш ход в Sky Games!', play: 'Играть' },
-  uz: { hi: 'Sky Games oʻyinlariga xush kelibsiz! Doʻstlar uchun oltita oʻyin: Monopoliya, Mafiya, Bunker, Durak, Burkozyol va Bulutlar ustida.', open: 'Oʻyinni ochish', invited: 'Sizni Sky Games oʻyiniga taklif qilishdi. Joy olish uchun bosing.', join: 'Oʻyinga kirish', card: '{p} sizga joy band qildi.\nOʻyin: {b}', turn: 'Sky Games oʻyinida sizning navbatingiz!', play: 'Oʻynash' },
+  en: { hi: 'Welcome to Sky Games! Six games for friends: Monopoly, Mafia, Bunker, Durak, Burkozyol and Cashflow.', open: 'Open the game', invited: 'You are invited to a game in Sky Games. Tap to take your seat.', join: 'Join the game', card: '{p} is holding a seat for you.\nGame: {b}', turn: 'It is your turn in Sky Games!', play: 'Play' },
+  ru: { hi: 'Добро пожаловать в Sky Games! Шесть игр для друзей: Монополия, Мафия, Бункер, Дурак, Буркозёл и Cashflow.', open: 'Открыть игру', invited: 'Вас пригласили в игру в Sky Games. Нажмите, чтобы занять место.', join: 'Войти в игру', card: '{p} держит для вас место.\nИгра: {b}', turn: 'Ваш ход в Sky Games!', play: 'Играть' },
+  uz: { hi: 'Sky Games oʻyinlariga xush kelibsiz! Doʻstlar uchun oltita oʻyin: Monopoliya, Mafiya, Bunker, Durak, Burkozyol va Cashflow.', open: 'Oʻyinni ochish', invited: 'Sizni Sky Games oʻyiniga taklif qilishdi. Joy olish uchun bosing.', join: 'Oʻyinga kirish', card: '{p} sizga joy band qildi.\nOʻyin: {b}', turn: 'Sky Games oʻyinida sizning navbatingiz!', play: 'Oʻynash' },
 } as const;
 export const CODE = /^[A-HJ-NP-Z2-9]{6}$/;
 
@@ -19,7 +19,7 @@ export function sendButton(token: string, chat: number, text: string, label: str
   return telegram(token, 'sendMessage', { chat_id: chat, text, reply_markup: { inline_keyboard: [[{ text: label, web_app: { url } }]] } });
 }
 /** The moving cards, one for each board. Telegram remembers files by their address, so a new picture needs a new number. */
-const card = (origin: string, world: string) => { const name = `${origin}/invite/${world}-${isKind(world) || world === 'sky' ? 1 : 6}`; return { film: name + '.mp4', photo: name + '.jpg' }; };
+const card = (origin: string, world: string) => { const name = `${origin}/invite/${world}-${world === 'clouds' ? 2 : isKind(world) || world === 'sky' ? 1 : 6}`; return { film: name + '.mp4', photo: name + '.jpg' }; };
 /** A moving card with a button. If Telegram can't fetch the film it gets the picture, and if that fails too, a plain message. */
 async function sendCard(token: string, chat: number, c: ReturnType<typeof card>, text: string, label: string, url: string) {
   const rest = { chat_id: chat, caption: text, reply_markup: { inline_keyboard: [[{ text: label, web_app: { url } }]] } };

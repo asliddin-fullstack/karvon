@@ -1,4 +1,4 @@
-/* Above the Clouds. Every class begins with cl-, because all the games share one page. */
+/* Cashflow. Every class begins with cl-, because all the games share one page. */
 .clouds.table { color: #fff6ea; text-shadow: 0 1px 4px #1d1533; } .clouds { --gold: #ffc46b; } .clouds .main { --ink: #ffc46b; --pa: #33214a; text-shadow: none; } .lobby.clouds .foot { background: linear-gradient(#2b214600, #2b2146 30%); } .party.clouds .tiles label, .party.clouds .check { background: #33294fd0; }
 .cl-scene { position: fixed; inset: 0 0 auto; height: 200dvh; z-index: -1; transform: translateY(-100dvh); transition: transform 1.25s cubic-bezier(.6, 0, .2, 1); will-change: transform; } .cl-scene.cl-high { transform: none; } .cl-scene.cl-slow { transition-duration: 2.8s; }
 .cl-scene::before { content: ''; position: absolute; inset: 0 0 44%; background: url(./pics/party/clouds.webp) 45% 20% / cover; } .cl-scene::after { content: ''; position: absolute; inset: 48% 0 0; background: linear-gradient(#0000 60%, #1d1533d9), url(./pics/clouds/city.webp) 32% 0 / cover; -webkit-mask: linear-gradient(#0000, #000 10%); mask: linear-gradient(#0000, #000 10%); }

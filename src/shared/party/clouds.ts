@@ -1,6 +1,6 @@
 import type { Rng } from '../engine';
 import { after, clock, fail, finish, MOVE_MS, note, pick, seatOf, shuffle, type Game, type Party, type Seat } from './core';
-// Above the Clouds: a game about money. In the city you work and pay bills; when your income covers the bills you rise, and then you go for your dream.
+// Cashflow: a game about money. In the city you work and pay bills; when your income covers the bills you rise, and then you go for your dream.
 export type Square = 'pay' | 'home' | 'shop' | 'share' | 'bill' | 'news' | 'rest' | 'fam' | 'skill' | 'bank' | 'off' | 'wind' | 'storm' | 'dream' | 'big';
 export const DREAMS = ['sail', 'hills', 'orchard', 'stage', 'gallery', 'garden'] as const;
 export type Dream = (typeof DREAMS)[number];

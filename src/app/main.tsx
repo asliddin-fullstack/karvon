@@ -11,13 +11,14 @@ import { fill, texts, type Texts } from './i18n';
 import { play, wake } from './sound';
 import { useStage } from './stage';
 import { Again, Bubbles, Chat, Clock, Ctx, Icon, MuteButton, Sheet, SoundButton, SoundCheck, use, VoiceBar, VoiceMark, type Me, type Send } from './ui';
+import { Games, type Game } from './menu';
 import { useRoom, type Live, type View } from './useRoom';
-import { isKind, KINDS, LIMIT, type Kind } from '../shared/party/core';
+import { isKind, type Kind } from '../shared/party/core';
 import { gameName } from '../shared/party/names';
 import './styles.css';
 
 const load = () => import('./party'), PartyRoom = lazy(() => load().then((m) => ({ default: m.PartyRoom })));
-type Game = 'karvon' | Kind;
+setTimeout(() => void load(), 2600); // ready before the first game opens, so that the opening does not stop for it
 const title = (w: string, lang: Lang) => (isKind(w) ? gameName(w, lang) : worldName(w as World, lang));
 
 addEventListener('click', (e) => { if ((e.target as Element).closest?.('button:not(:disabled)')) play('tap'); });
@@ -41,21 +42,14 @@ function Languages({ pick }: { pick: (l: Lang) => void }) {
   return <main className="langs"><div className="skyname"><h1>Sky Games</h1></div><Parade /><div className="signs">{([['uz', 'Oʻzbekcha', 'Oʻyinni oʻzbek tilida boshlang'], ['ru', 'Русский', 'Начните игру на русском'], ['en', 'English', 'Start the game in English']] as [Lang, string, string][]).map(([l, a, b]) => <button key={l} lang={l} onClick={() => pick(l)}><b>{a}</b><span>{b}</span></button>)}</div></main>;
 }
 
-const STRIP: Record<Kind, [string, string]> = { mafia: ['mafia-room', ''], bunker: ['bunker-door', ''], durak: ['cloth-green', 'cast/durak0'], burkozel: ['cloth-red', 'cast/burkozel7'], clouds: ['clouds', ''] };
-/** The first page: one painted strip for each game. */
-function Games({ pick, enter, note, setLang }: { pick: (g: Game) => void; enter: (c: string) => void; note: string; setLang: (l: Lang) => void }) {
-  const { t, lang } = use(), [code, setCode] = useState(''), next = { uz: 'ru', ru: 'en', en: 'uz' } as Record<Lang, Lang>;
-  return <main className="games"><header><h1>{t.whatPlay}</h1><button className="link" aria-label={t.language} onClick={() => setLang(next[lang])}>{lang.toUpperCase()}</button></header>{note && <p className="alert" role="alert">{t.E[note] ?? t.E.oops}</p>}
-    <div className="strips"><button onClick={() => pick('karvon')}><img src={pic('party/board')} alt="" /><Parade l={[0, 1]} /><b>{t.monopoly}</b><span>{t.G.karvon}</span></button>{KINDS.map((k) => <button key={k} className={k} onClick={() => pick(k)}><img src={pic('party/' + STRIP[k][0])} alt="" />{STRIP[k][1] && <img className="star" src={pic(STRIP[k][1])} alt="" />}<b>{gameName(k, lang)}</b><span>{t.G[k]}, {LIMIT[k].join('–')}</span></button>)}</div>
-    <form className="row" onSubmit={(e) => { e.preventDefault(); if (code.length === 6) enter(code); }}><input id="anycode" value={code} maxLength={6} autoCapitalize="characters" autoComplete="off" placeholder={t.friendsCode} aria-label={t.friendsCode} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ''))} /><button className="teal" disabled={code.length !== 6}>{t.join}</button></form></main>;
-}
+const ROOM: Record<Kind, string> = { mafia: 'mafia-room', bunker: 'bunker-door', durak: 'cloth-green', burkozel: 'cloth-red', clouds: 'clouds' };
 /** The page of one of the party games: open a table or sit down at one. */
 function PartyHome({ kind, enter, back }: { kind: Kind; enter: (c: string) => void; back: () => void }) {
   const { t, lang } = use(), [rooms, setRooms] = useState<RoomRow[]>([]), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   useEffect(() => { void load(); const ask = () => api<RoomRow[]>('rooms').then((l) => setRooms(l.filter((r) => r.world === kind))).catch(() => {}); void ask(); const i = setInterval(ask, 8000); return () => clearInterval(i); }, [kind]);
   const create = async () => { setBusy(true); try { enter((await api<{ code: string }>('rooms', { kind })).code); } catch (e) { setErr((e as Error).message); setBusy(false); } };
   if (busy) return <Splash />;
-  return <main className={'phome ' + kind}><img className="roombg" src={pic('party/' + STRIP[kind][0])} alt="" /><button className="round" aria-label={t.back} onClick={back}><Icon n="back" /></button><div className="poster"><div className={'troupe ' + kind}>{[1, 5, 0, 7, 3].map((c) => <img key={c} src={pic(`cast/${kind}${c}`)} alt="" />)}</div><h1>{gameName(kind, lang)}</h1><p>{t.G[kind]}</p></div>{err && <p className="alert" role="alert">{t.E[err] ?? t.E.oops}</p>}<button className="main" onClick={() => void create()}>{t.newTable}</button>
+  return <main className={'phome ' + kind}><img className="roombg" src={pic('party/' + ROOM[kind])} alt="" /><button className="round" aria-label={t.back} onClick={back}><Icon n="back" /></button><div className="poster"><div className={'troupe ' + kind}>{[1, 5, 0, 7, 3].map((c) => <img key={c} src={pic(`cast/${kind}${c}`)} alt="" />)}</div><h1>{gameName(kind, lang)}</h1><p>{t.G[kind]}</p></div>{err && <p className="alert" role="alert">{t.E[err] ?? t.E.oops}</p>}<button className="main" onClick={() => void create()}>{t.newTable}</button>
     <h2>{t.open}</h2>{rooms.length ? <ul className="list">{rooms.map((r) => <li key={r.code}><div className="grow"><b>{r.host}</b><span>{r.players}/{r.max}</span></div><button className="teal" onClick={() => enter(r.code)}>{t.join}</button></li>)}</ul> : <p>{t.noRooms}</p>}</main>;
 }
 

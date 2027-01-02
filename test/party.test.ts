@@ -111,7 +111,7 @@ it('prizes: the best liar hid longest with the fewest votes, the sharpest eye vo
   expect(awards(roles, [page({ a: 'd', b: 'd', c: 'b', d: 'b', e: 'a' }, ''), page({ a: 'b', b: 'c', c: 'b', d: 'e', e: 'b' }, 'b')], l)).toEqual([{ k: 'liar', id: 'a', n: 2, of: 1 }, { k: 'eye', id: 'c', n: 2, of: 2 }]);
   expect(awards(roles, [page({}, '')], l)).toEqual([]); // nobody has earned anything when there was no vote
 });
-describe('Above the Clouds', () => {
+describe('Cashflow', () => {
   const go = (n: number, r: () => number, opts = {}) => { const s = table('clouds', n, r, opts); for (const p of s.players) actParty(s, p.id, { t: 'ok' }, 1, r); return s; };
   it('both boards are walked the same way and every dream has its own square', () => { expect(CITY).toHaveLength(26); expect(SKY).toHaveLength(26); expect(new Set(DREAMS.map(dreamAt)).size).toBe(DREAMS.length); for (const k of DREAMS) expect(SKY[dreamAt(k)]).toBe('dream'); });
   it('a payday gives salary and income and takes the bills', () => { const r = rnd(2), s = go(2, r), d: Clouds = s.d, u = d.p[d.turn]; u.pos = 25; u.cash = 1000; const m = monthly(u); expect(m).toBe(u.salary - billsOf(u)); actParty(s, d.turn, { t: 'roll' }, 2, () => 0); expect(u.pos).toBe(0); expect(u.cash).toBe(1000 + m); expect(s.phase).toBe('show'); });

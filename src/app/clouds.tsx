@@ -1,4 +1,4 @@
-// Above the Clouds: one painting, two boards. The city is at the bottom, and the view flies up to the sky.
+// Cashflow: one painting, two boards. The city is at the bottom, and the view flies up to the sky.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Lang } from '../shared/boards';
 import type { Party, Seat } from '../shared/party/core';
