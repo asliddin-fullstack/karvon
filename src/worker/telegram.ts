@@ -9,9 +9,9 @@ export async function telegram<T>(token: string, method: string, body: object = 
 }
 export const asLang = (x: unknown): Lang => (x === 'ru' || x === 'uz' ? x : 'en');
 export const BOT_TEXT = {
-  en: { hi: 'Welcome to Sky Games! Five games for friends: Monopoly, Mafia, Bunker, Durak and Burkozyol.', open: 'Open the game', invited: 'You are invited to a game in Sky Games. Tap to take your seat.', join: 'Join the game', card: '{p} is holding a seat for you.\nGame: {b}', turn: 'It is your turn in Sky Games!', play: 'Play' },
-  ru: { hi: 'Добро пожаловать в Sky Games! Пять игр для друзей: Монополия, Мафия, Бункер, Дурак и Буркозёл.', open: 'Открыть игру', invited: 'Вас пригласили в игру в Sky Games. Нажмите, чтобы занять место.', join: 'Войти в игру', card: '{p} держит для вас место.\nИгра: {b}', turn: 'Ваш ход в Sky Games!', play: 'Играть' },
-  uz: { hi: 'Sky Games oʻyinlariga xush kelibsiz! Doʻstlar uchun beshta oʻyin: Monopoliya, Mafiya, Bunker, Durak va Burkozyol.', open: 'Oʻyinni ochish', invited: 'Sizni Sky Games oʻyiniga taklif qilishdi. Joy olish uchun bosing.', join: 'Oʻyinga kirish', card: '{p} sizga joy band qildi.\nOʻyin: {b}', turn: 'Sky Games oʻyinida sizning navbatingiz!', play: 'Oʻynash' },
+  en: { hi: 'Welcome to Sky Games! Six games for friends: Monopoly, Mafia, Bunker, Durak, Burkozyol and Above the Clouds.', open: 'Open the game', invited: 'You are invited to a game in Sky Games. Tap to take your seat.', join: 'Join the game', card: '{p} is holding a seat for you.\nGame: {b}', turn: 'It is your turn in Sky Games!', play: 'Play' },
+  ru: { hi: 'Добро пожаловать в Sky Games! Шесть игр для друзей: Монополия, Мафия, Бункер, Дурак, Буркозёл и Выше облаков.', open: 'Открыть игру', invited: 'Вас пригласили в игру в Sky Games. Нажмите, чтобы занять место.', join: 'Войти в игру', card: '{p} держит для вас место.\nИгра: {b}', turn: 'Ваш ход в Sky Games!', play: 'Играть' },
+  uz: { hi: 'Sky Games oʻyinlariga xush kelibsiz! Doʻstlar uchun oltita oʻyin: Monopoliya, Mafiya, Bunker, Durak, Burkozyol va Bulutlar ustida.', open: 'Oʻyinni ochish', invited: 'Sizni Sky Games oʻyiniga taklif qilishdi. Joy olish uchun bosing.', join: 'Oʻyinga kirish', card: '{p} sizga joy band qildi.\nOʻyin: {b}', turn: 'Sky Games oʻyinida sizning navbatingiz!', play: 'Oʻynash' },
 } as const;
 export const CODE = /^[A-HJ-NP-Z2-9]{6}$/;
 
@@ -46,6 +46,8 @@ export async function inviteCard(token: string, user: { userId: number; firstNam
   const save = (media: object) => telegram<{ id: string }>(token, 'savePreparedInlineMessage', { user_id: user.userId, allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true, result: { id: 'invite', thumbnail_url: photo, ...media, caption: t.card.replace('{p}', () => user.firstName).replace('{b}', () => board), reply_markup: { inline_keyboard: [[{ text: t.join, url: link }]] } } });
   return (await save({ type: 'mpeg4_gif', mpeg4_url: film, mpeg4_width: 1280, mpeg4_height: 720, mpeg4_duration: 5, thumbnail_mime_type: 'image/jpeg' }).catch(() => save({ type: 'photo', photo_url: photo, photo_width: 1280, photo_height: 720 }))).id;
 }
+/** The owner sees /stats in the menu of their own chat with the bot; nobody else does. */
+export const ownerMenu = (token: string, chat: number) => telegram(token, 'setMyCommands', { scope: { type: 'chat', chat_id: chat }, commands: [{ command: 'stats', description: 'Sky Games in numbers' }, { command: 'start', description: 'Open the game' }] });
 /** Answers private messages: /start, or /start CODE from an invite link. */
 export async function onUpdate(u: any, token: string, origin: string, langOf: (id: number) => Promise<string | null>, gameOf: (code: string) => Promise<string | null>) {
   const m = u?.message;

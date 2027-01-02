@@ -7,7 +7,8 @@ import { whoIs } from './auth';
 import { backOf, score } from './backs';
 import type { Env } from './env';
 import type { Room } from './room';
-import { asLang, CODE, inviteCard, BOT_TEXT, onUpdate, roomLink, sendFilm, telegram } from './telegram';
+import { claim, dayOf, isOwner, readStats, statsText } from './stats';
+import { asLang, CODE, inviteCard, BOT_TEXT, onUpdate, ownerMenu, roomLink, sendFilm, telegram } from './telegram';
 export { Room } from './room';
 
 const json = (x: unknown, status = 200) => Response.json(x, { status, headers: { 'cache-control': 'no-store' } });
@@ -34,7 +35,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     case 'GET /api/me': {
       // the bot's name comes from the settings; asking Telegram for it is slow
       botName ||= env.BOT_NAME ?? '';
-      const save = env.DB.prepare('INSERT INTO users (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name RETURNING lang, notify').bind(u.userId, u.firstName).first<{ lang: string | null; notify: number }>();
+      const save = env.DB.batch<{ lang: string | null; notify: number }>([env.DB.prepare('INSERT INTO users (id, name, since) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name RETURNING lang, notify').bind(u.userId, u.firstName, Date.now()), env.DB.prepare('INSERT OR IGNORE INTO visits (day, user_id) VALUES (?, ?)').bind(dayOf(Date.now()), u.userId)]).then((r) => r[0].results[0]);
       if (!botName && env.TELEGRAM_BOT_TOKEN && !env.DEV_FAKE_USER) botName = (await telegram<{ username: string }>(env.TELEGRAM_BOT_TOKEN, 'getMe').catch(() => ({ username: '' }))).username;
       const me = await save;
       return json({ name: u.firstName, lang: me?.lang ?? null, notify: !!me?.notify, bot: botName });
@@ -76,14 +77,25 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   return json({ e: 'notfound' }, 404);
 }
 
+/** What only the owner can ask for, and the count of people who press Start. True when the message has been answered. */
+async function owner(m: any, env: Env): Promise<boolean> {
+  if (m?.chat?.type !== 'private' || typeof m.text !== 'string' || !m.from?.id) return false;
+  const id: number = m.from.id, code = /^\/start\s+own-(\w{20,40})$/.exec(m.text)?.[1], asks = /^\/stats(@\w+)?\s*$/.test(m.text);
+  if (m.text.startsWith('/start')) await env.DB.prepare('INSERT OR IGNORE INTO starts (user_id, at) VALUES (?, ?)').bind(id, Date.now()).run();
+  if (code ? !(await claim(env.DB, code, id)) : !asks || !(await isOwner(env.DB, id))) return false;
+  if (code) await ownerMenu(env.TELEGRAM_BOT_TOKEN, m.chat.id).catch((e) => console.warn('menu', String(e)));
+  const lang = asLang((await env.DB.prepare('SELECT lang FROM users WHERE id = ?').bind(id).first<{ lang: string | null }>())?.lang ?? m.from.language_code);
+  await telegram(env.TELEGRAM_BOT_TOKEN, 'sendMessage', { chat_id: m.chat.id, text: statsText(await readStats(env.DB, Date.now()), lang), parse_mode: 'HTML' }); return true;
+}
+
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === '/telegram/webhook' && req.method === 'POST') {
       if (!env.TELEGRAM_WEBHOOK_SECRET || req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== env.TELEGRAM_WEBHOOK_SECRET) return new Response('unauthorized', { status: 401 });
-      const u = await req.json().catch(() => null);
+      const u = (await req.json().catch(() => null)) as any;
       const langOf = async (id: number) => (await env.DB.prepare('SELECT lang FROM users WHERE id = ?').bind(id).first<{ lang: string | null }>())?.lang ?? null;
-      ctx.waitUntil(onUpdate(u, env.TELEGRAM_BOT_TOKEN, url.origin, langOf, (code) => room(env, code).game()).catch((e) => console.error('webhook', String(e))));
+      ctx.waitUntil(owner(u?.message, env).catch((e) => { console.error('owner', String(e)); return false; }).then(async (done) => { if (!done) await onUpdate(u, env.TELEGRAM_BOT_TOKEN, url.origin, langOf, (code) => room(env, code).game()); }).catch((e) => console.error('webhook', String(e))));
       return new Response('ok');
     }
     if (url.pathname.startsWith('/api/')) return api(req, env, url).catch((e) => { console.error('api', e); return json({ e: 'oops' }, 500); });
