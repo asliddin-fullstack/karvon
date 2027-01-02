@@ -17,6 +17,7 @@ const I = {
   home: <path d="M4 11L12 4L20 11V20H4Z" />, out: <path d="M10 4H4V20H10M9 12H20M15 7L20 12L15 17" />, people: <path d="M9 11A3.5 3.5 0 1 0 9 4A3.5 3.5 0 0 0 9 11ZM2.5 20C2.5 16 5 14 9 14S15.5 16 15.5 20M16 4.5A3.5 3.5 0 0 1 16 11M18 14.5C20.5 15.5 21.5 17.5 21.5 20" />,
   trade: <path d="M4 8H18L14 4M20 16H6L10 20" />,
   pause: <path d="M8 5V19M16 5V19" />, go: <path d="M7 4L19 12L7 20Z" />, plus: <path d="M12 5V19M5 12H19" />, minus: <path d="M5 12H19" />, swap: <path d="M3 12H21M7 8L3 12L7 16M17 8L21 12L17 16" />,
+  check: <path d="M5 13L10 18L19 6" />, note: <path d="M6 3H19V21H6ZM6 3V21M3.500 7H7.500M3.500 12H7.500M3.500 17H7.500M11 8H16M11 12H16" />,
   back: <path d="M15 5L8 12L15 19" />, close: <path d="M6 6L18 18M18 6L6 18" />, chat: <path d="M4 5H20V16H11L6 20V16H4Z" />, gear: <path d="M4 7H20M4 12H20M4 17H20M9 5V9M15 10V14M8 15V19" />, send: <path d="M4 12L20 4L14 20L11 13Z" />, call: <path d="M5 4H9L11 9L8.5 10.5A11 11 0 0 0 13.5 15.5L15 13L20 15V19A1 1 0 0 1 19 20A15 15 0 0 1 4 5Z" />,
 };
 export const Icon = ({ n }: { n: keyof typeof I }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{I[n]}</svg>;
@@ -27,6 +28,11 @@ export const SoundCheck = () => { const { t } = use(), [on, set] = useState(soun
 export const SoundButton = () => { const { t } = use(), [on, set] = useState(soundOn); return <button className="round" aria-label={t.sound} aria-pressed={on} onClick={() => { setSound(!on); set(!on); }}><Icon n={on ? 'speaker' : 'muted'} /></button>; };
 
 export type Send = (m: object) => void;
+/** After a game: another round in the same room, or home. */
+export function Again({ s, me, send, home }: { s: { host: string; players: { id: string; online: boolean }[] }; me: string; send: Send; home: () => void }) {
+  const { t } = use(), may = s.host === me || !s.players.find((p) => p.id === s.host)?.online, [sent, set] = useState(false);
+  return <>{may ? <><button className="main" disabled={sent} onClick={() => { set(true); setTimeout(() => set(false), 3000); send({ t: 'again' }); }}>{t.more}</button><p className="hint">{t.moreSub}</p></> : <p className="hint" role="status">{t.moreWait}</p>}<button onClick={home}>{t.again}</button></>;
+}
 /** Voice buttons. */
 export function VoiceBar({ live }: { live: Live }) {
   const { t } = use(), v = live.voice, [busy, setBusy] = useState(false); if (!v) return null;

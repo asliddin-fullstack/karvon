@@ -7,17 +7,17 @@ export const isKind = (x: unknown): x is Kind => (KINDS as readonly unknown[]).i
 export const LIMIT: Record<Kind, [number, number]> = { mafia: [5, 15], bunker: [4, 16], durak: [2, 6], burkozel: [2, 4] };
 /** How many painted characters each game has. */
 export const CAST: Record<Kind, number> = { mafia: 16, bunker: 16, durak: 8, burkozel: 8 };
-export const OPTS: Record<Kind, Record<string, boolean>> = { mafia: { doctor: true, sheriff: true, lover: true, don: true, reveal: true }, bunker: { special: true, radio: true }, durak: { shift: false, five: true }, burkozel: { pairs: true } };
+export const OPTS: Record<Kind, Record<string, boolean>> = { mafia: { doctor: true, lover: true, don: true, avenger: true, maniac: true, journalist: true, lawyer: true, guard: true, reveal: true }, bunker: { special: true, radio: true }, durak: { shift: false, five: true }, burkozel: { pairs: true } };
 /** Where the film of Mafia takes place. */
 export const PLACES = ['city', 'train', 'ship', 'bukhara'] as const;
 export type Place = (typeof PLACES)[number];
 export const MOVE_MS = 60000;
 /** The votes are shown one after another, and every phone shows the same one at the same moment: first a short wait, then this long for each vote. */
 export const LEAD_MS = 900, TAIL_MS = 2300, voteMs = (n: number) => Math.max(240, Math.min(620, 5200 / Math.max(1, n))), countMs = (n: number) => LEAD_MS + n * voteMs(n) + TAIL_MS;
-/** Mafia votes openly: this long everybody can still change their mind, and this long the result is shown. */
-export const MIND_MS = 4000, RESULT_MS = 3500;
+/** Mafia votes openly, once each: after the last vote its chip lands on the table, and then the result is shown. */
+export const LAND_MS = 1100, RESULT_MS = 3500;
 
-export interface Seat { id: string; uid?: number; quit?: number; name: string; bot: boolean; color: number; out: boolean; away: boolean; misses: number; place: number }
+export interface Seat { id: string; uid?: number; quit?: number; name: string; bot: boolean; color: number; out: boolean; away: boolean; misses: number; place: number; /** The back of this player's cards. */ back?: number }
 export interface Note { n: number; k: string; p?: string; q?: string; v?: number | string }
 export interface Party<D = any> {
   kind: Kind; world: Kind; code: string; game: string; status: 'lobby' | 'play' | 'done'; host: string; open: boolean; players: Seat[]; ids: number; opts: Record<string, boolean>; place?: Place;

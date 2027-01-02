@@ -1,9 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import { MAX_PLAYERS, WORLDS } from '../shared/boards';
-import { act, asRules, current, join, newState, nextAlarm, RuleError, shift, tick, worth, type Action, type State } from '../shared/engine';
+import { act, asRules, current, join, newState, nextAlarm, rematch, RuleError, shift, tick, worth, type Action, type State } from '../shared/engine';
 import { PHRASES, REACTIONS } from '../shared/chat';
-import { actParty, alarmParty, GAMES, isParty, joinParty, LIMIT, need, newParty, shiftParty, tickParty, viewParty, type Kind, type Party } from '../shared/party';
+import { actParty, alarmParty, GAMES, isParty, joinParty, LIMIT, need, newParty, rematchParty, shiftParty, tickParty, viewParty, type Kind, type Party, type Seat } from '../shared/party';
 import { whoIs } from './auth';
+import { backOf } from './backs';
 import type { Env } from './env';
 import { asLang, BOT_TEXT, sendButton } from './telegram';
 
@@ -20,7 +21,10 @@ export class Room extends DurableObject<Env> {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       this.s = (await ctx.storage.get<State | Party>('s')) ?? null;
-      if (isParty(this.s)) return;
+      if (isParty(this.s)) { // games that began when there was still a detective: the sheriff does that work now
+        const r: Record<string, string> = this.s.kind === 'mafia' ? this.s.d?.roles ?? {} : {}, had = Object.values(r).includes('sheriff'); for (const k in r) if (r[k] === 'detective') r[k] = had ? 'town' : 'sheriff';
+        return;
+      }
       if (this.s && !WORLDS.includes(this.s.world)) { this.s = null; await ctx.storage.deleteAll(); } // a room from the old game
       if (this.s) { this.s.moves ??= []; this.s.moveN ??= 0; this.s.stop ??= []; this.s.rules = asRules(this.s.rules); this.s.pool ??= 0; this.s.paused ??= 0; this.s.clock ??= this.s.deadline; }
     });
@@ -56,7 +60,9 @@ export class Room extends DurableObject<Env> {
       if (m.t === 'hello') {
         const u = await whoIs(String(m.init ?? ''), this.env);
         if (!u) { err('auth'); return ws.close(4001); }
+        const cards = isParty(s) && (s.kind === 'durak' || s.kind === 'burkozel'), back = cards ? await backOf(this.env, u.userId) : 0;
         const p = isParty(s) ? joinParty(s, u.userId, u.firstName || 'Player') : join(s, u.userId, u.firstName || 'Player');
+        if (cards) (p as Seat).back = back;
         p.away = false; p.misses = 0; this.wake();
         for (const old of this.socketsOf(p.id)) if (old !== ws) old.close(4002);
         ws.serializeAttachment({ id: p.id } satisfies Tag);
@@ -65,6 +71,14 @@ export class Room extends DurableObject<Env> {
         return await this.commit();
       }
       if (!tag.id) return;
+      if (m.t === 'back') { // somebody has chosen another back for their cards; the database knows which
+        const p = s.players.find((x) => x.id === tag.id) as Seat | undefined; if (!p?.uid || !isParty(s)) return; p.back = await backOf(this.env, p.uid); return await this.commit();
+      }
+      if (m.t === 'again') { // the host opens the same room for another round; when the host has gone, anybody may
+        const here = (p: { id: string }) => this.socketsOf(p.id).length > 0; if (s.status !== 'done' || !s.players.some((p) => p.id === tag.id)) return;
+        if (s.host !== tag.id && here({ id: s.host })) return err('host');
+        await this.record(); if (this.s !== s) return; this.s = isParty(s) ? rematchParty(s, tag.id, here) : rematch(s, tag.id, here); return await this.commit();
+      }
       if (m.t === 'say') {
         const text = String(m.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 200), now = Date.now(), p = s.players.find((x) => x.id === tag.id);
         if (!text || !p) return;
@@ -224,7 +238,7 @@ export class Room extends DurableObject<Env> {
   }
   private async record() {
     const s = this.s!;
-    if (await this.ctx.storage.get('recorded')) return;
+    if ((await this.ctx.storage.get('recorded')) === s.game) return;
     const humans = s.players.filter((p) => p.uid), now = Date.now();
     // Only beating real people earns points, so games against bots can't climb the table
     const rows = humans.map((p) => {
@@ -233,6 +247,6 @@ export class Room extends DurableObject<Env> {
         .bind(s.game, p.uid!, p.place, s.players.length, humans.length, isParty(s) ? 0 : worth(s, p.id), beaten * 3 + (beaten && p.place === 1 ? 2 : 0), s.world, now);
     });
     if (rows.length) await this.env.DB.batch(rows);
-    await this.ctx.storage.put('recorded', true);
+    await this.ctx.storage.put('recorded', s.game);
   }
 }

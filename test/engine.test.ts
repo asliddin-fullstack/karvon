@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { board, cell, placeOf, rentTable, WORLDS } from '../src/shared/boards';
-import { act, canBuild, CHANCE, current, fullSet, join, JACKPOT, minBid, newState, nextAlarm, rentAt, RULES, tick, TREASURE, WHEEL, worth, type State } from '../src/shared/engine';
+import { act, canBuild, CHANCE, current, fullSet, join, JACKPOT, minBid, newState, nextAlarm, rematch, rentAt, RULES, tick, TREASURE, WHEEL, worth, type State } from '../src/shared/engine';
 import { showMs } from '../src/shared/pace';
 
 const rng = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -197,4 +197,9 @@ describe('time', () => {
     act(s, 'p1', { t: 'pause', on: false }, 1010000, rng(1)); expect([s.paused, s.deadline]).toEqual([0, 1060000]);
   });
   it('gives the pause to somebody else when the host leaves', () => { const s = duel(); join(newState('X', {}), 1, 'x'); s.players.push({ ...P(s, 'p2'), id: 'p9', uid: 9 }); act(s, 'p1', { t: 'pause', on: true }, 1000, rng(1)); act(s, 'p1', { t: 'leave' }, 5000, rng(1)); expect(s.host).not.toBe('p1'); act(s, s.host, { t: 'pause', on: false }, 9000, rng(1)); expect(s.deadline).toBe(69000); });
+});
+
+it('another round: the same room opens again, and a friend can join', () => {
+  const s = duel({ world: 'wheel' }); act(s, 'p1', { t: 'stop', on: true } as never, 1, () => 0.5); act(s, 'p2', { t: 'stop', on: true } as never, 1, () => 0.5); expect(s.status).toBe('done'); const n = rematch(s, 'p2', (p) => p.id === 'p2');
+  expect([n.status, n.code, n.world, n.host, n.players.map((p) => [p.id, p.uid, p.cash, p.place])]).toEqual(['lobby', 'ABCDEF', 'wheel', 'p2', [['p2', 2, 1500, 0]]]); const f = join(n, 3, 'Carl'); expect(f.id).toBe('p3'); act(n, 'p2', { t: 'start' }, 5, () => 0.5); expect(n.status).toBe('play');
 });

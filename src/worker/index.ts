@@ -2,7 +2,9 @@ import { asRules } from '../shared/engine';
 import { WORLDS, worldName } from '../shared/boards';
 import { isKind } from '../shared/party/core';
 import { gameName } from '../shared/party/names';
+import { BACKS, isOpen } from '../shared/backs';
 import { whoIs } from './auth';
+import { backOf, score } from './backs';
 import type { Env } from './env';
 import type { Room } from './room';
 import { asLang, CODE, inviteCard, BOT_TEXT, onUpdate, roomLink, sendFilm, telegram } from './telegram';
@@ -40,8 +42,10 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     case 'POST /api/me': {
       if (body.lang) await env.DB.prepare('UPDATE users SET lang = ? WHERE id = ?').bind(asLang(body.lang), u.userId).run();
       if (typeof body.notify === 'boolean') await env.DB.prepare('UPDATE users SET notify = ? WHERE id = ?').bind(body.notify ? 1 : 0, u.userId).run();
+      if (Number.isInteger(body.back) && BACKS[body.back]) { if (!isOpen(body.back, await score(env, u.userId))) return json({ e: 'oops' }, 403); await env.DB.prepare('UPDATE users SET back = ? WHERE id = ?').bind(body.back, u.userId).run(); }
       return json({ ok: true });
     }
+    case 'GET /api/backs': { const [s, back] = await Promise.all([score(env, u.userId), backOf(env, u.userId)]); return json({ ...s, back }); }
     case 'GET /api/rooms':
       return json((await env.DB.prepare('SELECT code, host, world, players, max FROM rooms WHERE size = \'\' AND updated_at > ? AND players < max ORDER BY updated_at DESC LIMIT 30').bind(Date.now() - 1500000).all()).results);
     case 'POST /api/rooms': {

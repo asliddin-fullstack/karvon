@@ -16,6 +16,8 @@ export function joinParty(s: Party, uid: number, name: string): Seat {
   if (s.status !== 'lobby') fail('started'); if (s.players.length >= LIMIT[s.kind][1]) { const b = s.players.findLastIndex((p) => p.bot); if (b < 0) fail('full'); s.players.splice(b, 1); }
   const p = sit(s, name, false); p.uid = uid; if (!s.host) s.host = p.id; return p;
 }
+/** Another round in the same room, with the people who are still here; new ones can be invited. */
+export const rematchParty = (s: Party, host: string, here: (p: Seat) => boolean): Party => ({ ...newParty(s.kind, s.code, { opts: s.opts, open: s.open }), ...(s.place ? { place: s.place } : {}), host, ids: s.ids, players: s.players.filter((p) => p.bot || here(p)).map(({ quit: _q, ...p }) => ({ ...p, out: false, away: false, misses: 0, place: 0 })) });
 /** Somebody else runs the room when its host goes. */
 const pass = (s: Party, id: string) => { if (s.host === id) s.host = s.players.find((p) => !p.bot && !p.quit && p.id !== id)?.id ?? ''; };
 export const need = (s: Party) => (s.status === 'play' ? GAMES[s.kind].need(s) : []);

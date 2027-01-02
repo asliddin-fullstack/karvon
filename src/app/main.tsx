@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { board, canOwn, houseCost, MAX_PLAYERS, placeOf, rentTable, WONDERS, WORLDS, worldName, type Lang, type Square, type World } from '../shared/boards';
 import { speed } from '../shared/pace';
@@ -10,7 +10,7 @@ import { BoardView, Houses, Sign } from './Board';
 import { fill, texts, type Texts } from './i18n';
 import { play, wake } from './sound';
 import { useStage } from './stage';
-import { Bubbles, Chat, Clock, Ctx, Icon, MuteButton, Sheet, SoundButton, SoundCheck, use, VoiceBar, VoiceMark, type Me, type Send } from './ui';
+import { Again, Bubbles, Chat, Clock, Ctx, Icon, MuteButton, Sheet, SoundButton, SoundCheck, use, VoiceBar, VoiceMark, type Me, type Send } from './ui';
 import { useRoom, type Live, type View } from './useRoom';
 import { isKind, KINDS, LIMIT, type Kind } from '../shared/party/core';
 import { gameName } from '../shared/party/names';
@@ -187,7 +187,7 @@ function Game({ live, send, home }: { live: Live; send: Send; home: () => void }
   useEffect(() => { if (!sent) return; const i = setTimeout(() => setSent(null), 1500); return () => clearTimeout(i); }, [sent]); // one tap, one action
   useEffect(() => { const c = strip.current?.children[v.turn] as HTMLElement | undefined; if (strip.current && c) strip.current.scrollTo({ left: c.offsetLeft - strip.current.clientWidth / 2 + c.clientWidth / 2, behavior: 'smooth' }); }, [v.turn]);
   const act = (m: object) => { buzz(); setSent(v); if ((m as { t: string }).t === 'roll') toss(); send(m); }, offer = v.trades.find((x) => x.to === me.id), boss = v.host === me.id;
-  if (v.status === 'done') { const order = [...v.players].sort((a, b) => a.place - b.place); return <main className="done"><h1>{fill(t.winner, { p: order[0].name })}</h1><Parade l={order.slice(0, 3).map((p) => p.color)} /><ol className="list paper" style={paper(look.pa, look.ink)}>{order.map((p) => <li key={p.id} className={p.id === me.id ? 'me' : ''}><b>{p.place}</b><Avatar p={p} /><span className="grow">{p.name} <VoiceMark live={live} id={p.id} /></span><b>{p.out ? t.out : num(worth(s, p.id))}</b></li>)}</ol><div className="foot"><div className="talk-row"><button onClick={() => setSheet('chat')}>{t.chat}</button><VoiceBar live={live} /></div><button className="main" onClick={home}>{t.again}</button></div>{sheet === 'chat' && <Chat live={live} send={send} close={() => setSheet('')} />}<Bubbles live={live} /></main>; }
+  if (v.status === 'done') { const order = [...v.players].sort((a, b) => a.place - b.place); return <main className="done"><h1>{fill(t.winner, { p: order[0].name })}</h1><Parade l={order.slice(0, 3).map((p) => p.color)} /><ol className="list paper" style={paper(look.pa, look.ink)}>{order.map((p) => <li key={p.id} className={p.id === me.id ? 'me' : ''}><b>{p.place}</b><Avatar p={p} /><span className="grow">{p.name} <VoiceMark live={live} id={p.id} /></span><b>{p.out ? t.out : num(worth(s, p.id))}</b></li>)}</ol><div className="foot"><div className="talk-row"><button onClick={() => setSheet('chat')}>{t.chat}</button><VoiceBar live={live} /></div><Again s={v} me={me.id} send={send} home={home} /></div>{sheet === 'chat' && <Chat live={live} send={send} close={() => setSheet('')} />}<Bubbles live={live} /></main>; }
   const a = v.auction, min = minBid(s), news = v.log.filter((l) => !['go', 'start', 'land', 'debt', 'salary'].includes(l.k)).slice(-2), here = b.squares[cur.pos], d = v.debt, flights = stopsOf(s, me.id).filter((i) => b.squares[i].kind === 'air' && i !== me.pos);
   const card = !a && v.card && v.phase !== 'offer' && v.card.p === cur.id ? v.card : null, wheel = v.world === 'wheel' && !a && (v.phase === 'spin' || !!v.spun), spun = scene?.spun ?? v.spun;
   const head = (title: string, until = v.deadline) => <div className="what"><h2>{title}</h2><Clock until={until} skew={live.skew} /></div>;
@@ -231,10 +231,14 @@ function Room({ code, exit }: { code: string; exit: (why: string) => void }) {
   (window as any).karvon = live; // read by the browser test
   return <>{live.s && 'kind' in live.s ? <Suspense fallback={<Splash />}><PartyRoom live={live} send={send} home={() => exit('')} /></Suspense> : live.s ? live.s.status === 'lobby' ? <Lobby live={live} send={send} /> : <Game live={live} send={send} home={() => exit('')} /> : <Splash />}{(!live.online || live.error) && <p className="toast" role="status">{live.online ? t.E[live.error] ?? t.E.oops : t.E.lost}</p>}</>;
 }
-const Splash = () => <main className="splash"><h1>Sky Games</h1></main>;
+/** One sky for the whole visit: it stands in index.html and is never made anew, so nothing starts again or jumps while different parts load. */
+let waits = 0, later = 0;
+const sky = (n: number) => { waits += n; clearTimeout(later); const e = document.getElementById('sky'); if (waits > 0) e?.classList.add('on'); else later = window.setTimeout(() => e?.classList.remove('on'), Math.max(90, 650 - performance.now())); };
+const Splash = () => { useLayoutEffect(() => { sky(1); return () => sky(-1); }, []); return null; };
 /** What the server said last time, so that the next start shows the game at once. */
 const known = (): Me | null => { try { const m = JSON.parse(localStorage.getItem('karvon-me') ?? 'null'); return m?.lang ? m : null; } catch { return null; } };
 function App() {
+  useLayoutEffect(() => sky(0), []);
   const [me, setMe] = useState<Me | null>(known), [err, setErr] = useState(''), [code, setCode] = useState(/^[A-Z2-9]{6}$/.test(startRoom) ? startRoom : ''), [note, setNote] = useState(''), [game, setGame] = useState<Game | null>(null);
   useEffect(() => { const ask = (n: number) => void api<Me>('me').then(setMe).catch((e) => { if (e.message === 'auth' || !me) setErr(e.message); else if (n < 3) setTimeout(() => ask(n + 1), 3000); }); ask(0); }, []);
   useEffect(() => { if (me) { document.documentElement.lang = me.lang ?? 'en'; try { localStorage.setItem('karvon-me', JSON.stringify(me)); } catch { /* private window */ } } }, [me]);

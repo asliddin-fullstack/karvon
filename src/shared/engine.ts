@@ -115,6 +115,12 @@ function seat(s: State, name: string, bot: boolean): Player {
   const p: Player = { id: 'p' + s.next++, name, bot, color, cash: START_CASH, pos: 0, out: false, jail: 0, cards: 0, away: false, misses: 0, place: 0 };
   s.players.push(p); return p;
 }
+/** Another round in the same room: the lobby opens again with the people who are still here, and new ones can be invited. */
+export function rematch(s: State, host: string, here: (p: Player) => boolean): State {
+  const n = newState(s.code, { world: s.world, rules: s.rules, open: s.open }); n.host = host; n.next = s.next;
+  for (const p of s.players) if (p.bot || here(p)) { const q = seat(n, p.name, p.bot); n.next = s.next; q.id = p.id; q.color = p.color; if (p.uid) q.uid = p.uid; }
+  return n;
+}
 export function leaveLobby(s: State, id: string) {
   s.players = s.players.filter((p) => p.id !== id);
   if (s.host === id) s.host = s.players.find((p) => !p.bot)?.id ?? '';

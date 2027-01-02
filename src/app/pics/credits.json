@@ -1021,5 +1021,101 @@
   "year": "2027",
   "page": "https://huggingface.co/facebook/mms-tts-uzb-script_cyrillic",
   "licence": "CC BY-NC 4.0: not for commercial use"
+ },
+ {
+  "picture": "back-suns",
+  "title": "Brocaded velvet cover with sunbursts",
+  "by": "Turkey, Istanbul or Bursa",
+  "year": "early 1600s",
+  "page": "https://clevelandart.org/art/2008.146",
+  "licence": "CC0, Cleveland Museum of Art"
+ },
+ {
+  "picture": "back-dragons",
+  "title": "Dragons Chasing Flaming Pearls",
+  "by": "Central China",
+  "year": "1200s or earlier",
+  "page": "https://clevelandart.org/art/1988.33",
+  "licence": "CC0, Cleveland Museum of Art"
+ },
+ {
+  "picture": "back-garden",
+  "title": "Tent Wall Panel(?)",
+  "by": "Iran, Rasht, Qajar period (1779-1925)",
+  "year": "1800s",
+  "page": "https://clevelandart.org/art/1916.1297",
+  "licence": "CC0, Cleveland Museum of Art"
+ },
+ {
+  "picture": "back-tent",
+  "title": "Royal Round Tent made for Muhammad Shah (wall panel with one design unit)",
+  "by": "Iran, Rasht, Qajar period (1779-1925)",
+  "year": "1834–48",
+  "page": "https://clevelandart.org/art/2014.388.3",
+  "licence": "CC0, Cleveland Museum of Art"
+ },
+ {
+  "picture": "back-birds",
+  "title": "One Hunded Birds",
+  "by": "China, Qing dynasty (1644–1911)",
+  "year": "1700s–1800s",
+  "page": "https://clevelandart.org/art/1960.276",
+  "licence": "CC0, Cleveland Museum of Art"
+ },
+ {
+  "picture": "back-phoenix",
+  "title": "Tigers Chasing Deer, with Dragon",
+  "by": "China, Eastern, 11th-12th century",
+  "year": "1000s–1200",
+  "page": "https://clevelandart.org/art/1988.100",
+  "licence": "CC0, Cleveland Museum of Art"
+ },
+ {
+  "picture": "back-stars",
+  "title": "Starry Night Over the Rhône",
+  "by": "Vincent van Gogh (Dutch, 1853–1890)",
+  "year": "1888",
+  "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg",
+  "licence": "Public domain, Wikimedia Commons"
+ },
+ {
+  "picture": "r-lawyer",
+  "title": "Portrait of the Lawyer Daniel Jousse",
+  "by": "Jean-Baptiste Perronneau (French, 1715–1783)",
+  "year": "18th century",
+  "page": "https://commons.wikimedia.org/wiki/File:Jean-Baptiste_Perronneau_-_Portrait_of_the_Lawyer_Daniel_Jousse_-_WGA17217.jpg",
+  "licence": "Public domain, Wikimedia Commons"
+ },
+ {
+  "picture": "r-maniac",
+  "title": "Le Désespéré",
+  "by": "Gustave Courbet (French, 1819–1877)",
+  "year": "1843",
+  "page": "https://commons.wikimedia.org/wiki/File:Gustave_Courbet_-_Le_Désespéré_(1843).jpg",
+  "licence": "Public domain, Wikimedia Commons"
+ },
+ {
+  "picture": "r-journalist",
+  "title": "Portrait of Monsieur Bertin",
+  "by": "Jean-Auguste-Dominique Ingres (French, 1780–1867)",
+  "year": "1832",
+  "page": "https://commons.wikimedia.org/wiki/File:Louis-Francois_Bertin.jpg",
+  "licence": "Public domain, Wikimedia Commons"
+ },
+ {
+  "picture": "r-guard",
+  "title": "Portrait of Laurent, the young boxer",
+  "by": "Maurice Langaskens (Belgian, 1884–1946)",
+  "year": "early 20th century",
+  "page": "https://commons.wikimedia.org/wiki/File:Maurice_Langaskens_-_Portrait_of_Laurent,_the_young_boxer.jpg",
+  "licence": "Public domain, Wikimedia Commons"
+ },
+ {
+  "picture": "r-avenger",
+  "title": "Judith Beheading Holofernes (detail)",
+  "by": "Caravaggio (Italian, 1571–1610)",
+  "year": "c. 1599",
+  "page": "https://commons.wikimedia.org/wiki/File:Caravaggio_-_Giuditta_e_Oloferne_(ca._1599).jpg",
+  "licence": "Public domain, Wikimedia Commons"
  }
 ]
