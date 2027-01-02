@@ -4,7 +4,7 @@ import type { Lang } from '../shared/boards';
 import { CAST, countMs, LEAD_MS, LIMIT, MOVE_MS, OPTS, PLACES, rank, RANKS, suit, voteMs, type Kind, type Party, type Seat } from '../shared/party/core';
 import { beats, canAdd, canShift, type Durak } from '../shared/party/durak';
 import { beatsAll, canLead, combo, force, LAST, sideOf, sum, type Burkozel } from '../shared/party/burkozel';
-import { bad, foe, FROM, jobOf, type Mafia, type Role } from '../shared/party/mafia';
+import { awards, bad, foe, FROM, jobOf, type Mafia, type Role } from '../shared/party/mafia';
 import { each, lacksOf, NEEDS, PARTS, type Bunker, type Need, type Part } from '../shared/party/bunker';
 import { gameName } from '../shared/party/names';
 import { api, buzz, tg } from './api';
@@ -170,12 +170,12 @@ function MafiaTable({ v, me, p, lang, act, live, busy, film, home, send }: Props
 const perVote = (n: number) => Math.max(380, Math.min(720, 5600 / n));
 /** The end of the film: who won, the vote that decided it, and everybody's real role. */
 function Credits({ v, me, p, lang, st, film, home, send }: { v: PV<Mafia>; me: Who; p: PT; lang: Lang; st: Cinema | null; film: boolean; home: () => void; send: Send }) {
-  const d = v.d, [at, setAt] = useState(film ? 'title' : 'list'), [take, setTake] = useState(film ? 1 : 0), [who, setWho] = useState(-1), alive = useRef(true), page = (d.story ?? []).findLast((x) => x.out && ballots(x.votes).length), cast = [...v.players].sort((a, b) => a.place - b.place || +foe(d.roles[b.id]) - +foe(d.roles[a.id]));
+  const d = v.d, [at, setAt] = useState(film ? 'title' : 'list'), [take, setTake] = useState(film ? 1 : 0), [who, setWho] = useState(-1), prizes = awards(d.roles, d.story ?? [], v.players), alive = useRef(true), page = (d.story ?? []).findLast((x) => x.out && ballots(x.votes).length), cast = [...v.players].sort((a, b) => a.place - b.place || +foe(d.roles[b.id]) - +foe(d.roles[a.id]));
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
     if (!st) { const t = setTimeout(() => setAt('list'), 5000); return () => clearTimeout(t); } if (!take) { void st.play(st.rest); return; } for (const x of v.players) if (x.out && page?.out !== x.id && !(page && x.id in page.votes)) st.leave(x.id);
     void (async () => { const go = async (f: () => Promise<boolean>) => { if (!alive.current || !(await f())) throw 0; }; try {
-      setAt('title'); await go(() => st.play((i) => st.open(i))); if (page) { setAt('vote'); for (const x of [page.out, ...Object.keys(page.votes)]) st.sit(x); const l = ballots(page.votes); await go(() => st.play((i) => st.count(i, l, 900, perVote(l.length)))); st.sweep(); } setAt('cast'); await go(() => st.play((i) => st.tour(i, cast.map((x) => ({ id: x.id, bad: foe(d.roles[x.id]) })), Math.max(1250, Math.min(2100, 18000 / cast.length)), setWho))); setAt('list'); void st.play(st.rest);
+      setAt('title'); await go(() => st.play((i) => st.open(i))); if (page) { setAt('vote'); for (const x of [page.out, ...Object.keys(page.votes)]) st.sit(x); const l = ballots(page.votes); await go(() => st.play((i) => st.count(i, l, 900, perVote(l.length)))); st.sweep(); } setAt('cast'); await go(() => st.play((i) => st.tour(i, cast.map((x) => ({ id: x.id, bad: foe(d.roles[x.id]) })), Math.max(1250, Math.min(2100, 18000 / cast.length)), setWho))); if (prizes.length) { setWho(-1); setAt('honour'); await go(() => st.play((i) => st.tour(i, prizes.map((x) => ({ id: x.id, bad: foe(d.roles[x.id]) })), 2100, setWho))); } setAt('list'); void st.play(st.rest);
     } catch { /* skipped */ } })();
   }, [st, take]);
   const win = d.winner === 'town' ? p.townWon : d.winner === 'maniac' ? p.madWon : p.mafiaWon, x = cast[who];
@@ -190,7 +190,7 @@ function Credits({ v, me, p, lang, st, film, home, send }: { v: PV<Mafia>; me: W
   const pass = async () => { if (!cut) return; setSending(true); setNote(''); const text = `${gameName('mafia', lang)}: ${win}\n${nameOf(v, page!.out)}: ${p.ROLE[d.roles[page!.out]][0]}`; const go = () => upload(cut, lang, text); try { const r = await go().catch(async (e) => { if ((e as Error).message !== 'write' || !tg?.requestWriteAccess) throw e; setNote(p.allow); if (!(await new Promise<boolean>((ok) => tg.requestWriteAccess(ok)))) throw e; return go(); }); setNote(p.filmSent); if (r.id && tg?.shareMessage) tg.shareMessage(r.id); else if (!tg?.initData) { const file = new File([cut], 'sky-games-mafia.mp4', { type: cut.type }); if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }).catch(() => {}); else { setNote(''); save(cut); } } } catch { setNote(p.filmFail); } setSending(false); };
   if (at === 'list') return <><Done v={v} me={me} p={p} lang={lang} home={home} send={send} again={st ? () => { setAt('title'); setTake(take + 1); } : undefined} share={st && page ? () => void record() : undefined} />{cut && <Sheet title={cut.size ? p.filmReady : p.share} close={() => setCut(null)}>{cut.size > 0 && <video className="cutfilm" src={src} controls playsInline autoPlay loop muted />}{note && <p role="status">{note}</p>}{cut.size > 0 && <div className="row two"><button onClick={() => save(cut)}>{p.saveFilm}</button><button className="main" disabled={sending} onClick={() => void pass()}>{p.sendFilm}</button></div>}</Sheet>}</>;
   if (at === 'shoot') return <div className="credits"><h3><i className="rec" />{p.filming}</h3></div>;
-  return <div className={'credits ' + at}>{at === 'title' ? <h2 key="t">{win}</h2> : at === 'vote' ? <><small>{fill(p.day, { v: page!.day })}</small><h3>{p.decided}</h3></> : at === 'cast' && x ? <div key={x.id}><small>{p.starring}</small><h3>{x.name}</h3><p className={foe(d.roles[x.id]) ? 'bad' : ''}>{p.ROLE[d.roles[x.id]][0]}</p></div> : null}<button onClick={() => { st?.play(st.rest); setAt('list'); }}>{p.skip}</button></div>;
+  return <div className={'credits ' + at}>{at === 'title' ? <h2 key="t">{win}</h2> : at === 'vote' ? <><small>{fill(p.day, { v: page!.day })}</small><h3>{p.decided}</h3></> : at === 'cast' && x ? <div key={x.id}><small>{p.starring}</small><h3>{x.name}</h3><p className={foe(d.roles[x.id]) ? 'bad' : ''}>{p.ROLE[d.roles[x.id]][0]}</p></div> : at === 'honour' && prizes[who] ? <div key={prizes[who].k}><h2 className="medal">{p.PRIZE[prizes[who].k][0]}</h2><h3>{nameOf(v, prizes[who].id)}</h3><small>{fill(p.PRIZE[prizes[who].k][1], { v: prizes[who].n, q: prizes[who].of })}</small></div> : null}<button onClick={() => { st?.play(st.rest); setAt('list'); }}>{p.skip}</button></div>;
 }
 
 // ---- Bunker ----
@@ -340,6 +340,7 @@ function Done({ v, me, p, lang, home, send, film, again, share }: { v: PV; me: W
   if (last) return <LastCard v={v} done={() => setLast(false)} />;
   return <div className={`end ${won ? 'won' : ''}`}>{k === 'mafia' || k === 'bunker' ? null : k === 'durak' || k === 'burkozel' ? fool && <div className="fool"><Person k={k} c={fool.color} />{k === 'durak' ? <Cap /> : <Horns />}</div> : null}
     <h2 role="status">{head}</h2>{k === 'bunker' && <><p>{d.lived ? p.livedText : p.diedText}</p><Diary v={v} p={p} /></>}{(again || share) && <div className="row two">{again && <button onClick={again}>{p.again1}</button>}{share && <button className="teal" onClick={share}>{p.share}</button>}</div>}
+    {k === 'mafia' && <ul className="honours">{awards(d.roles, d.story ?? [], v.players).map((x) => <li key={x.k} className={x.k}><Person k={k} c={v.players.find((q) => q.id === x.id)!.color} /><em>{p.PRIZE[x.k][0]}</em><b>{nameOf(v, x.id)}</b><span>{fill(p.PRIZE[x.k][1], { v: x.n, q: x.of })}</span></li>)}</ul>}
     <ul className="list">{list.map((x) => <li key={x.id} className={x.id === me.id ? 'me' : ''}><Person k={k} c={x.color} cls="mini" /><div className="grow"><b>{x.name}</b><span>{k === 'mafia' ? p.ROLE[d.roles[x.id]][0] : k === 'bunker' ? `${p.job[d.hands[x.id].job]}${x.out ? '' : `, ${p.inside.toLowerCase()}`}` : k === 'burkozel' ? fill(p.pen, { v: d.pen[sideOf(v as any, d, x.id)] }) : ''}</span></div><b>{x.place}</b></li>)}</ul><div className="foot"><Again s={v} me={me.id} send={send} home={home} /></div></div>;
 }
 

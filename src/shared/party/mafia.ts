@@ -76,6 +76,15 @@ function verdict(s: S, now: number, r: () => number) {
   if (s.opts.reveal) for (const l of [d.votes, d.accused]) for (const [k, v] of Object.entries(l)) if (v === id) d.trust[k] = (d.trust[k] ?? 0) + (foe(d.roles[id]) ? 1.5 : -0.7);
   note(s, 'voted', { p: id, v: s.opts.reveal ? d.roles[id] : '' }); if (also) { seatOf(s, also).out = true; note(s, 'taken', { p: id, q: also }); }
 }
+/** n: votes lived through or right votes. of: votes against the liar, or all votes of the one with the sharp eye. */
+export interface Award { k: 'liar' | 'eye'; id: string; n: number; of: number }
+/** The prizes after a game, from what everybody could see: who hid best from the town, and who found the guilty most often. */
+export function awards(roles: Record<string, Role>, story: Mafia['story'], l: readonly { id: string; out: boolean }[]): Award[] {
+  const best = (x: { a: Award; score: number[] }[]) => x.filter((q) => q.score[0] > 0).sort((a, b) => { for (let i = 0; i < a.score.length; i++) if (a.score[i] !== b.score[i]) return b.score[i] - a.score[i]; return 0; })[0]?.a;
+  const liar = best(l.filter((p) => foe(roles[p.id])).map((p) => { const lived = story.filter((d) => p.id in d.votes && d.out !== p.id).length, against = story.reduce((n, d) => n + Object.values(d.votes).filter((v) => v === p.id).length, 0); return { a: { k: 'liar', id: p.id, n: lived, of: against }, score: [lived, -against, p.out ? 0 : 1] }; }));
+  const eye = best(l.filter((p) => !foe(roles[p.id])).map((p) => { const mine = story.map((d) => d.votes[p.id]).filter(Boolean), right = mine.filter((v) => foe(roles[v])).length, said = story.filter((d) => foe(roles[d.said?.[p.id] ?? ''])).length; return { a: { k: 'eye', id: p.id, n: right, of: mine.length }, score: [right, right / (mine.length || 1), said] }; }));
+  return [liar, eye].filter((x): x is Award => !!x);
+}
 export const mafia: Game = {
   start(s: S, now, r) {
     const n = s.players.length, g = gangOf(n), l: Role[] = Array(n).fill('town'); for (let i = 0; i < g; i++) l[i] = 'mafia'; if (s.opts.don && g > 1) l[0] = 'don'; l[g] = 'sheriff'; if (has(s, 'lawyer')) l[g - 1] = 'lawyer'; let i = g + 1; if (s.opts.doctor) l[i++] = 'doctor'; for (const x of ['avenger', 'lover', 'maniac', 'journalist', 'guard'] as const) if (has(s, x)) l[i++] = x; shuffle(l, r);

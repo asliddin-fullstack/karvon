@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { actParty, countMs, alarmParty, joinParty, LIMIT, KINDS, newParty, rematchParty, tickParty, viewParty, need, type Kind, type Party } from '../src/shared/party';
 import { beats, canAdd, type Durak } from '../src/shared/party/durak';
 import { beatsAll, canLead, combo, force, points, type Burkozel } from '../src/shared/party/burkozel';
-import { bad, FROM, gangOf, type Mafia } from '../src/shared/party/mafia';
+import { awards, bad, FROM, gangOf, type Mafia } from '../src/shared/party/mafia';
 import { leaving, type Bunker } from '../src/shared/party/bunker';
 const rnd = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
 const table = (k: Kind, n: number, r: () => number, opts = {}): Party => { const s = newParty(k, 'ABCDEF', { opts }); const p = joinParty(s, 1, 'Ann'); while (s.players.length < n) actParty(s, p.id, { t: 'addBot' }, 0, r); actParty(s, p.id, { t: 'start' }, 0, r); return s; };
@@ -103,4 +103,10 @@ it('another round: the room opens again with the people who are still here, and 
   const r = rnd(5), s = table('durak', 4, r, { shift: true }); run(s, r); expect(s.status).toBe('done'); s.players[1].bot = true; s.players[0].quit = 1; const gone = s.players[2].id, n = rematchParty(s, 'p1', (p) => p.id !== gone);
   expect([n.status, n.code, n.host, n.opts.shift, n.d]).toEqual(['lobby', s.code, 'p1', true, null]); expect(n.game).not.toBe(s.game); expect(n.players.map((p) => p.id)).toEqual(s.players.filter((p) => p.bot || p.id !== gone).map((p) => p.id)); expect(n.players.every((p) => !p.out && !p.place && !p.quit)).toBe(true);
   const friend = joinParty(n, 99, 'Friend'); expect(n.players.filter((p) => p.id === friend.id)).toHaveLength(1); actParty(n, 'p1', { t: 'start' }, 9e6, r); run(n, r); expect(n.status).toBe('done');
+});
+
+it('prizes: the best liar hid longest with the fewest votes, the sharpest eye voted right most often', () => {
+  const roles = { a: 'mafia', b: 'don', c: 'sheriff', d: 'town', e: 'town' } as const, page = (votes: Record<string, string>, out: string) => ({ day: 1, hit: '', saved: '', votes, out }), l = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, out: id === 'b' }));
+  expect(awards(roles, [page({ a: 'd', b: 'd', c: 'b', d: 'b', e: 'a' }, ''), page({ a: 'b', b: 'c', c: 'b', d: 'e', e: 'b' }, 'b')], l)).toEqual([{ k: 'liar', id: 'a', n: 2, of: 1 }, { k: 'eye', id: 'c', n: 2, of: 2 }]);
+  expect(awards(roles, [page({}, '')], l)).toEqual([]); // nobody has earned anything when there was no vote
 });
