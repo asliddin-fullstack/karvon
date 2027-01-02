@@ -1,11 +1,12 @@
 import type { Rng } from '../engine';
 import { bunker } from './bunker';
 import { burkozel } from './burkozel';
+import { clouds } from './clouds';
 import { auto, CAST, fail, LIMIT, note, OPTS, PLACES, seatOf, type Game, type Kind, type Move, type Party, type Seat } from './core';
 import { addersOnly, durak } from './durak';
 import { mafia } from './mafia';
 export * from './core';
-export const GAMES: Record<Kind, Game> = { mafia, bunker, durak, burkozel };
+export const GAMES: Record<Kind, Game> = { mafia, bunker, durak, burkozel, clouds };
 const BOTS = ['Sarbon', 'Vega', 'Zarina', 'Orion', 'Barlos', 'Lyra', 'Navroʻz', 'Altair', 'Humo', 'Rigel', 'Lola', 'Mira', 'Temur', 'Nova', 'Sitora', 'Jasur'];
 export const isParty = (s: unknown): s is Party => !!s && typeof s === 'object' && 'kind' in s;
 export const asOpts = (k: Kind, x: unknown, old = OPTS[k]) => { const o = { ...old }; for (const i of Object.keys(OPTS[k])) { const v = (x as Record<string, unknown> | null)?.[i]; if (typeof v === 'boolean') o[i] = v; } return o; };

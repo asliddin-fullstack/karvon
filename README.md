@@ -1,8 +1,8 @@
 # Sky Games
 
-![Playing cards fly past the moon above the characters of the five games](docs/screenshots/invite.webp)
+![Playing cards fly past the moon above the characters of the games](docs/screenshots/invite.webp)
 
-Five multiplayer games for friends, inside Telegram: **Monopoly** on five boards of our own, **Mafia**, **Bunker**, **Durak** and **Burkozyol**.
+Six multiplayer games for friends, inside Telegram: **Monopoly** on five boards of our own, **Mafia**, **Bunker**, **Durak**, **Burkozyol** and **Above the Clouds**.
 
 **Play:** [@sky_corp_bot](https://t.me/sky_corp_bot)
 
@@ -13,6 +13,10 @@ Five multiplayer games for friends, inside Telegram: **Monopoly** on five boards
 | Bunker | Durak | Burkozyol |
 |---|---|---|
 | ![A survivor at the table of the shelter](docs/screenshots/bunker.webp) | ![Beating cards on a green table](docs/screenshots/durak.webp) | ![A combination takes the lead](docs/screenshots/burkozyol.webp) |
+
+| Above the Clouds: the city | Two offers | The sky |
+|---|---|---|
+| ![A board over a painted city street](docs/screenshots/clouds-city.webp) | ![An apple stand and a workshop for sale](docs/screenshots/clouds-offers.webp) | ![The second board over a pink cloud](docs/screenshots/clouds-sky.webp) |
 
 ## Monopoly
 
@@ -40,6 +44,7 @@ Five multiplayer games for friends, inside Telegram: **Monopoly** on five boards
 | Bunker | 4–16 | A disaster, and a shelter with room for half. Open a card each round and explain why you should go in. In round 3 the radio adds one more need, and a diary tells how the year went. |
 | Durak | 2–6 | 36 cards, beat or take. Throw cards with a swipe; hints are off unless you ask. Passing the attack on is a switch. New card backs are won by playing. |
 | Burkozyol | 2–4 | Four cards each, played with a swipe; bura, molodka, Moscow and four ends. Twelve penalty points lose. |
+| Above the Clouds | 2–6 | A money game of our own, painted by impressionists. Work, pay bills and buy homes, shops and shares in the city. When your income covers your bills, the view flies up through the clouds to a second board, and the first to reach their dream wins |
 
 Each game has its own painted characters, computer players, chat and voice. When a game ends, the host opens the same room for another round, and new friends can join by the same link. At night in Mafia the town can't talk, and the dead only hear each other. Secrets never leave the server: every phone gets only what its player may see.
 
@@ -75,7 +80,7 @@ Each game has its own painted characters, computer players, chat and voice. When
 - **Voice:** WebRTC, directly between phones
 
 ```
-src/shared   boards, rules and computer players (party/ has the four other games)
+src/shared   boards, rules and computer players (party/ has the five other games)
 src/worker   API, rooms, Telegram bot
 src/app      screens, translations, pictures
 test         rule tests and full simulated games

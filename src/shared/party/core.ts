@@ -1,13 +1,13 @@
 import { RuleError, type Rng } from '../engine';
 // What Mafia, Bunker, Durak and Burkozyol have in common: seats, the lobby, clocks, bots and pauses.
-export const KINDS = ['mafia', 'bunker', 'durak', 'burkozel'] as const;
+export const KINDS = ['mafia', 'bunker', 'durak', 'burkozel', 'clouds'] as const;
 export type Kind = (typeof KINDS)[number];
 export const isKind = (x: unknown): x is Kind => (KINDS as readonly unknown[]).includes(x);
 /** Fewest and most players. */
-export const LIMIT: Record<Kind, [number, number]> = { mafia: [5, 15], bunker: [4, 16], durak: [2, 6], burkozel: [2, 4] };
+export const LIMIT: Record<Kind, [number, number]> = { mafia: [5, 15], bunker: [4, 16], durak: [2, 6], burkozel: [2, 4], clouds: [2, 6] };
 /** How many painted characters each game has. */
-export const CAST: Record<Kind, number> = { mafia: 16, bunker: 16, durak: 8, burkozel: 8 };
-export const OPTS: Record<Kind, Record<string, boolean>> = { mafia: { doctor: true, lover: true, don: true, avenger: true, maniac: true, journalist: true, lawyer: true, guard: true, reveal: true }, bunker: { special: true, radio: true }, durak: { shift: false, five: true }, burkozel: { pairs: true } };
+export const CAST: Record<Kind, number> = { mafia: 16, bunker: 16, durak: 8, burkozel: 8, clouds: 8 };
+export const OPTS: Record<Kind, Record<string, boolean>> = { mafia: { doctor: true, lover: true, don: true, avenger: true, maniac: true, journalist: true, lawyer: true, guard: true, reveal: true }, bunker: { special: true, radio: true }, durak: { shift: false, five: true }, burkozel: { pairs: true }, clouds: { hand: true, storm: true, quick: false } };
 /** Where the film of Mafia takes place. */
 export const PLACES = ['city', 'train', 'ship', 'bukhara'] as const;
 export type Place = (typeof PLACES)[number];

@@ -41,7 +41,7 @@ function Languages({ pick }: { pick: (l: Lang) => void }) {
   return <main className="langs"><div className="skyname"><h1>Sky Games</h1></div><Parade /><div className="signs">{([['uz', 'Oʻzbekcha', 'Oʻyinni oʻzbek tilida boshlang'], ['ru', 'Русский', 'Начните игру на русском'], ['en', 'English', 'Start the game in English']] as [Lang, string, string][]).map(([l, a, b]) => <button key={l} lang={l} onClick={() => pick(l)}><b>{a}</b><span>{b}</span></button>)}</div></main>;
 }
 
-const STRIP: Record<Kind, [string, string]> = { mafia: ['mafia-room', ''], bunker: ['bunker-door', ''], durak: ['cloth-green', 'cast/durak0'], burkozel: ['cloth-red', 'cast/burkozel7'] };
+const STRIP: Record<Kind, [string, string]> = { mafia: ['mafia-room', ''], bunker: ['bunker-door', ''], durak: ['cloth-green', 'cast/durak0'], burkozel: ['cloth-red', 'cast/burkozel7'], clouds: ['clouds', ''] };
 /** The first page: one painted strip for each game. */
 function Games({ pick, enter, note, setLang }: { pick: (g: Game) => void; enter: (c: string) => void; note: string; setLang: (l: Lang) => void }) {
   const { t, lang } = use(), [code, setCode] = useState(''), next = { uz: 'ru', ru: 'en', en: 'uz' } as Record<Lang, Lang>;

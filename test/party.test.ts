@@ -4,6 +4,7 @@ import { beats, canAdd, type Durak } from '../src/shared/party/durak';
 import { beatsAll, canLead, combo, force, points, type Burkozel } from '../src/shared/party/burkozel';
 import { awards, bad, FROM, gangOf, type Mafia } from '../src/shared/party/mafia';
 import { leaving, type Bunker } from '../src/shared/party/bunker';
+import { billsOf, CITY, dreamAt, DREAMS, gainOf, maxLoan, monthly, pay, SKY, type Clouds } from '../src/shared/party/clouds';
 const rnd = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
 const table = (k: Kind, n: number, r: () => number, opts = {}): Party => { const s = newParty(k, 'ABCDEF', { opts }); const p = joinParty(s, 1, 'Ann'); while (s.players.length < n) actParty(s, p.id, { t: 'addBot' }, 0, r); actParty(s, p.id, { t: 'start' }, 0, r); return s; };
 const check = (s: Party) => {
@@ -109,4 +110,26 @@ it('prizes: the best liar hid longest with the fewest votes, the sharpest eye vo
   const roles = { a: 'mafia', b: 'don', c: 'sheriff', d: 'town', e: 'town' } as const, page = (votes: Record<string, string>, out: string) => ({ day: 1, hit: '', saved: '', votes, out }), l = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, out: id === 'b' }));
   expect(awards(roles, [page({ a: 'd', b: 'd', c: 'b', d: 'b', e: 'a' }, ''), page({ a: 'b', b: 'c', c: 'b', d: 'e', e: 'b' }, 'b')], l)).toEqual([{ k: 'liar', id: 'a', n: 2, of: 1 }, { k: 'eye', id: 'c', n: 2, of: 2 }]);
   expect(awards(roles, [page({}, '')], l)).toEqual([]); // nobody has earned anything when there was no vote
+});
+describe('Above the Clouds', () => {
+  const go = (n: number, r: () => number, opts = {}) => { const s = table('clouds', n, r, opts); for (const p of s.players) actParty(s, p.id, { t: 'ok' }, 1, r); return s; };
+  it('both boards are walked the same way and every dream has its own square', () => { expect(CITY).toHaveLength(26); expect(SKY).toHaveLength(26); expect(new Set(DREAMS.map(dreamAt)).size).toBe(DREAMS.length); for (const k of DREAMS) expect(SKY[dreamAt(k)]).toBe('dream'); });
+  it('a payday gives salary and income and takes the bills', () => { const r = rnd(2), s = go(2, r), d: Clouds = s.d, u = d.p[d.turn]; u.pos = 25; u.cash = 1000; const m = monthly(u); expect(m).toBe(u.salary - billsOf(u)); actParty(s, d.turn, { t: 'roll' }, 2, () => 0); expect(u.pos).toBe(0); expect(u.cash).toBe(1000 + m); expect(s.phase).toBe('show'); });
+  it('an offer costs the first payment and then pays every month', () => {
+    const r = rnd(4), s = go(3, r), d: Clouds = s.d, id = d.turn, u = d.p[id]; u.pos = 0; u.cash = 20000; actParty(s, id, { t: 'roll' }, 2, () => 0); expect(s.phase).toBe('deal'); const x = d.offers[0], g = gainOf(u);
+    expect(() => actParty(s, s.players.find((p) => p.id !== id)!.id, { t: 'buy', at: 0 }, 3, r)).toThrow(); actParty(s, id, { t: 'buy', at: 0 }, 3, r); expect(u.cash).toBe(20000 - x.down); expect(gainOf(u)).toBe(g + x.gain); expect(() => actParty(s, id, { t: 'buy', at: 1 }, 4, r)).toThrow();
+  });
+  it('an offer can be sold to another player, who may say no', () => {
+    const r = rnd(6), s = go(3, r), d: Clouds = s.d, id = d.turn, q = s.players.find((p) => p.id !== id)!.id, u = d.p[id]; u.cash = 20000; d.p[q].cash = 20000; actParty(s, id, { t: 'roll' }, 2, () => 0); const x = d.offers[1];
+    actParty(s, id, { t: 'hand', at: 1, id: q, fee: 500 }, 3, r); expect(need(s).map((p) => p.id)).toEqual([q]); actParty(s, q, { t: 'no' }, 4, r); expect(s.phase).toBe('deal'); expect(() => actParty(s, id, { t: 'hand', at: 1, id: q, fee: 500 }, 5, r)).toThrow();
+    const z = s.players.find((p) => p.id !== id && p.id !== q)!.id; d.p[z].cash = 20000; actParty(s, id, { t: 'hand', at: 1, id: z, fee: 500 }, 6, r); actParty(s, z, { t: 'yes' }, 7, r); expect(u.cash).toBe(20500); expect(d.p[z].cash).toBe(20000 - 500 - x.down); expect(d.p[z].own[0].k).toBe(x.k);
+    const a = go(2, rnd(7)), e: Clouds = a.d, w = e.p[e.turn]; w.cash = 100; actParty(a, e.turn, { t: 'roll' }, 2, () => 0); const y = e.offers[0], lack = Math.ceil((y.down - w.cash) / 500) * 500; expect(() => actParty(a, e.turn, { t: 'buy', at: 0, loan: lack - 500 }, 3, r)).toThrow(); expect([w.loan, w.cash]).toEqual([0, 100]); actParty(a, e.turn, { t: 'buy', at: 0, loan: lack }, 3, r); expect([w.loan, w.cash]).toEqual([lack, 100 + lack - y.down]);
+  });
+  it('the number of a message (i) never decides what is bought', () => { const r = rnd(4), s = go(2, r), d: Clouds = s.d, id = d.turn; d.p[id].cash = 50000; actParty(s, id, { t: 'roll', i: 7 }, 2, () => 0); const x = d.offers[1]; actParty(s, id, { t: 'buy', at: 1, i: 8 }, 3, r); expect(d.p[id].own[0].k).toBe(x.k); });
+  it('a loan raises the bills and has a limit', () => { const r = rnd(8), s = go(2, r), d: Clouds = s.d, u = d.p[d.turn], b = billsOf(u), c = u.cash; actParty(s, d.turn, { t: 'borrow', n: 1000 }, 2, r); expect(u.cash).toBe(c + 1000); expect(billsOf(u)).toBe(b + 80); expect(() => actParty(s, d.turn, { t: 'borrow', n: 750 }, 2, r)).toThrow(); expect(() => actParty(s, d.turn, { t: 'borrow', n: maxLoan(u) }, 2, r)).toThrow(); actParty(s, d.turn, { t: 'repay', k: 'loan', n: 1000 }, 2, r); expect(billsOf(u)).toBe(b); });
+  it('a bill nobody can pay ends in a loan, a sale or a fresh start, never below zero', () => { const r = rnd(9), s = go(2, r), u = (s.d as Clouds).p.p1; u.cash = 100; expect(pay(u, 600)).toBe('loan'); expect(u.cash).toBe(0); u.loan = maxLoan(u); u.own = [{ n: 1, k: 'room', t: 'home', price: 9000, down: 1200, gain: 160 }]; expect(pay(u, 600)).toBe('sold'); expect(u.cash).toBe(600); u.cash = 0; expect(pay(u, 600)).toBe('fresh'); expect(u.cash).toBe(0); expect(u.loan).toBeLessThan(maxLoan(u)); });
+  it('income above the bills lifts a player, and the first to reach the dream wins', () => {
+    const r = rnd(10), s = go(2, r), d: Clouds = s.d, id = d.turn, u = d.p[id]; u.own = [{ n: 1, k: 'villa', t: 'home', price: 90000, down: 10000, gain: billsOf(u) }]; u.pos = 4; actParty(s, id, { t: 'roll' }, 2, () => 0); tickParty(s, s.deadline, r); expect(s.phase).toBe('rise'); expect(u.up).toBe(true); tickParty(s, s.deadline, r); expect([s.phase, d.turn]).toEqual(['roll', id]);
+    u.cash = d.dreamCost + 5; u.pos = (dreamAt(u.dream) + 25) % 26; actParty(s, id, { t: 'roll' }, s.deadline - 9, () => 0.99); expect(s.phase).toBe('won'); tickParty(s, s.deadline, r); expect(s.status).toBe('done'); expect(s.players.find((p) => p.id === id)!.place).toBe(1); expect(u.cash).toBe(5);
+  });
 });

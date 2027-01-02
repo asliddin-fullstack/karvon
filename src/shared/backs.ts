@@ -8,6 +8,6 @@ export const isOpen = (i: number, s: Score) => !!BACKS[i] && s[BACKS[i].k] >= BA
 /** Counts one player's results. In Durak everybody wins who is not the durak. */
 export function scoreOf(rows: { world: string; games: number; wins: number }[]): Score {
   const s: Score = { games: 0, wins: 0, durak: 0, burkozel: 0, all: 0 }, won = new Set<string>();
-  for (const { world: w, games, wins } of rows) { if (wins > 0) won.add(['mafia', 'bunker', 'durak', 'burkozel'].includes(w) ? w : 'monopoly'); if (w === 'durak' || w === 'burkozel') { s.games += games; s.wins += wins; s[w] += wins; } }
+  for (const { world: w, games, wins } of rows) { if (wins > 0 && w !== 'clouds') won.add(['mafia', 'bunker', 'durak', 'burkozel'].includes(w) ? w : 'monopoly'); if (w === 'durak' || w === 'burkozel') { s.games += games; s.wins += wins; s[w] += wins; } }
   s.all = won.size; return s;
 }
